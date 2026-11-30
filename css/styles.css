@@ -708,6 +708,28 @@ button:focus-visible,
   border-left: 3px solid rgba(120, 130, 150, .4);
 }
 .acc-caliber b { color: #b45309; }
+/* 区间较宽：价格区间的跨度本身就是真实情况（二手/多规格/片数），标出来而不是藏起来 */
+.acc-wide-badge {
+  display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap;
+  color: var(--color-text-soft); background: transparent;
+  border: 1px dashed rgba(120, 130, 150, .5);
+}
+/* 价格口径：这条区间的含义（含税 / 不含电源 / 二手成色 / 片数） */
+.acc-pricenote {
+  font-size: 12px; line-height: 1.6; margin-top: 7px; padding-left: 9px;
+  color: var(--color-text-soft); border-left: 3px solid rgba(59, 130, 246, .45);
+}
+/* 缺口提示条：库里一件都没有时，先讲清「库里有什么、不是什么」 */
+.acc-gap {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 14px 16px; margin-bottom: 18px; border-radius: 12px;
+  background: rgba(59, 130, 246, .07); border: 1px solid rgba(59, 130, 246, .25);
+  font-size: 14px; line-height: 1.7;
+}
+.acc-gap b { color: var(--color-primary); }
+.acc-gap span { color: var(--color-text-soft); }
+
 .acc-specs { font-size: 13px; color: var(--color-text-soft); line-height: 1.55; }
 .acc-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; flex-wrap: wrap; }
 .acc-style { background: var(--color-primary-soft, #eff6ff); color: var(--color-primary); padding: 2px 10px; border-radius: 999px; font-weight: 600; }

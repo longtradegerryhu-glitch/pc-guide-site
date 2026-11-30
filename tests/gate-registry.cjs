@@ -48,6 +48,10 @@ const REQUIRED = [
   'tools/plan-drift.cjs',
   /* 承诺兑现闸：页面上说的功能必须真的存在（2026-10-27 总控自评产物） */
   'tests/promises.cjs',
+  /* 价格质量闸：价格是全站唯一没有闸的数据维度（ORD-35 补上） */
+  'tests/price-audit.cjs',
+  /* 误伤推荐闸：命中很多但没有一个是用户要的（ORD-33 R6） */
+  'tests/mis-hit.cjs',
   /* 自指：元闸不跑，就等于没人看着「闸有没有被删」 */
   'tests/gate-registry.cjs'
 ];

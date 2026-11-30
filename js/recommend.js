@@ -1397,7 +1397,7 @@
          整串作为一个键时，segmentQuery 按长度优先把它切成一个 token，不再拆成 AND。 */
       "笔记本支架": "stand", "显卡支架": "stand", "cpu散热器": "cooler",
       "电源适配器": "charger", "充电线": "charger",
-      "硬盘盒": "dock", "屏幕保护": "mobileacc",
+      "硬盘盒": "dock", "屏幕保护": "mobileacc", "散热垫": "cooler",
       "超级本": "laptop", "超极本": "laptop", "智能穿戴": "wearable",
       "耳机": "earphone", "耳麦": "earphone", "蓝牙耳机": "earphone", "降噪耳机": "earphone",
       "头戴": "earphone", "入耳": "earphone", "真无线": "earphone", "开放式耳机": "earphone",
@@ -1408,6 +1408,35 @@
       "摄像头": "wearable", "路由器": "wearable", "智能音箱": "wearable", "台灯": "wearable",
       "相机": "wearable", "微单": "wearable"
     };
+
+    /* ── 缺口意图（ORD-35 任务 5）─────────────────────────────────────────
+       有些细分需求库里一件都没有，但搜索会按品类词命中一大片相近的东西：
+       搜「显卡支架」给 24 件显示器 / 笔记本支架 —— 用户会以为本站拿支架冒充显卡支架。
+       给不相干的东西，比给 0 件更伤信任（审计判据 R6「误伤推荐」）。
+       所以这类词先讲清「库里有什么、不是什么」，drop 的连结果一起收掉。
+       词表只收「实测 0 件」或「实测全是别的东西」的，不收「可能没有」的猜测。 */
+    var GAP = {
+      "显卡支架": { cat: "stand", drop: true, label: "显卡支架",
+        have: "支架分类下的 40 件是笔记本支架、显示器支架、三屏支架与升降桌，没有显卡支架" },
+      "笔记本散热器": { cat: "cooler", drop: true, label: "笔记本散热器",
+        have: "散热器分类下的 54 件都是台式机 CPU 散热器（风冷 / 水冷 / 一体水），没有笔记本专用款" },
+      "笔记本散热垫": { cat: "cooler", drop: true, label: "笔记本散热垫",
+        have: "同上：库里只有台式机 CPU 散热器" },
+      "2.5g网卡": { cat: "network", drop: false, label: "2.5G 网卡", head: "「2.5G 网卡」在库里只有 1 件真网卡",
+        have: "写「2.5G」的 40 件里多数是带 2.5G 网口的路由器与交换机，真网卡只有 1 件" }
+    };
+    function gapOf(q) {
+      if (!q) return null;
+      var k = String(q).toLowerCase().replace(/\s+/g, "");
+      return GAP[k] || null;
+    }
+    function gapHtml(g) {
+      return '<div class="acc-gap" role="status">' +
+        '<b>' + esc(g.head || ('本站暂未收录「' + g.label + '」')) + '</b>' +
+        '<span>当前' + g.have +
+        '。这类需求去电商看实时商品更靠谱；也可以换个说法搜（例如「显示器支架」「显卡」）。</span>' +
+        '</div>';
+    }
 
     /* ── 规格词 → 主体品类（ORD-25）────────────────────────────────────────
        这张表只回答一件事：用户打的这个词，指的是「哪一类东西本身」。
@@ -2124,18 +2153,39 @@
       /* 合并卡：把"两条记录"这件事显式说出来，藏起来等于骗人 */
       var badge = "", caliber = "";
       if (o.merge) {
+        var pr = o.merge.ranges;
+        var single = pr.filter(function (r) { return r[0] === r[1]; }).length;
+        var span = pr.filter(function (r) { return r[0] !== r[1]; }).length;
+        var why = "";
         if (o.merge.dispute) {
+          if (single && span) {
+            why = "其中 " + single + " 条是单点价（促销 / 清仓的瞬时报价）、" + span + " 条是区间价（一段时间的行情），两条不是同一时点的价，所以对不上";
+          } else if (single === pr.length) {
+            why = "两条都是单点价，但核价时点不同（一次核于较早的促销期、一次核于近期）";
+          } else {
+            why = "两条区间价没有交集，说明其中一条对应的规格或版本已经变了，需要重新核价";
+          }
           badge = '<span class="acc-merge-badge warn" title="\u540c\u578b\u53f7\u4e24\u6761\u8bb0\u5f55\u62a5\u4ef7\u533a\u95f4\u4e0d\u91cd\u53e0">\u4ef7\u683c\u5b58\u7591</span>';
           caliber = '<div class="acc-caliber"><b>\u4ef7\u683c\u5b58\u7591</b>\uff1a\u5e93\u5185\u540c\u578b\u53f7\u6709 ' +
             o.merge.ids.length + ' \u6761\u8bb0\u5f55\uff0c\u62a5\u4ef7\u533a\u95f4\u4e0d\u91cd\u53e0\uff08' +
-            o.merge.ranges.map(function (r) { return fmtPrice(r); }).join(" \u4e0e ") +
-            '\uff09\u3002\u6b64\u5904\u53d6\u5e76\u96c6\u533a\u95f4\u663e\u793a\uff0c\u672a\u66ff\u4f60\u9009\u5176\u4e2d\u4e00\u6761\uff0c\u4e0b\u5355\u524d\u8bf7\u81ea\u884c\u6bd4\u4ef7\u3002</div>';
+            pr.map(function (r) { return fmtPrice(r); }).join(' \u4e0e ') +
+            '\uff09\u3002\u5b58\u7591\u539f\u56e0\uff1a' + why +
+            '\u3002\u6b64\u5904\u53d6\u5e76\u96c6\u533a\u95f4\u663e\u793a\uff0c\u672a\u66ff\u4f60\u9009\u5176\u4e2d\u4e00\u6761\uff0c\u4e0b\u5355\u524d\u8bf7\u81ea\u884c\u6bd4\u4ef7\u3002</div>';
         } else {
+          var same = pr.every(function (r) { return r[0] === pr[0][0] && r[1] === pr[0][1]; });
           badge = '<span class="acc-merge-badge" title="\u540c\u578b\u53f7\u91cd\u590d\u5f55\u5165\uff0c\u5df2\u5408\u5e76\u4e3a\u4e00\u6761">\u5df2\u5408\u5e76 ' + o.merge.ids.length + " \u6761</span>";
           caliber = '<div class="acc-caliber">\u5e93\u5185\u540c\u578b\u53f7\u6709 ' + o.merge.ids.length +
-            ' \u6761\u91cd\u590d\u8bb0\u5f55\uff0c\u62a5\u4ef7\u533a\u95f4\u4e00\u81f4\uff0c\u5df2\u5408\u5e76\u4e3a\u4e00\u6761\u663e\u793a\u3002</div>';
+            ' \u6761\u91cd\u590d\u8bb0\u5f55\uff0c' +
+            (same ? '\u62a5\u4ef7\u533a\u95f4\u4e00\u81f4'
+                  : '\u62a5\u4ef7\u533a\u95f4\u63a5\u8fd1\uff08' + pr.map(function (r) { return fmtPrice(r); }).join(' \u4e0e ') + '\uff09') +
+            '\uff0c\u5df2\u5408\u5e76\u4e3a\u4e00\u6761\u663e\u793a\u3002</div>';
         }
       }
+      /* 区间宽不是错，但要让人看见为什么宽 —— priceNote 是核价时写的口径 */
+      if (it.priceWide) {
+        badge += '<span class="acc-wide-badge" title="\u8fd9\u4e2a\u578b\u53f7\u7684\u4ef7\u683c\u533a\u95f4\u672c\u8eab\u5c31\u8df3\u6863">\u533a\u95f4\u8f83\u5bbd</span>';
+      }
+
       return (
         '<article class="acc-card reveal in">' +
           '<div class="acc-head">' +
@@ -2151,6 +2201,7 @@
             grade + uses + lookDot +
           "</div>" +
           (it.valueNote ? '<div class="acc-note">' + hl(it.valueNote, toks) + "</div>" : "") +
+          (it.priceNote ? '<div class="acc-pricenote">价格口径：' + hl(it.priceNote, toks) + "</div>" : "") +
           '<div class="acc-specs">' + hl(it.specs, toks) + "</div>" +
           caliber +
           '<div class="acc-detail">' +
@@ -2309,6 +2360,16 @@
         list.sort(function (a, b) { return (gradeOrder[b.item.valueGrade] || 0) - (gradeOrder[a.item.valueGrade] || 0); });
       }
 
+      /* 缺口意图：drop 的连结果一起收掉，只留提示条 */
+      var gap = gapOf(state.q);
+      var gapBanner = "";
+      if (gap) {
+        gapBanner = gapHtml(gap);
+        if (gap.drop) {
+          list = list.filter(function (o) { return o.cat.id !== gap.cat; });
+        }
+      }
+
       var allN = mergedTotal();
       countEl.textContent = (list.length === allN)
         ? D.updated + " \u884c\u60c5"
@@ -2326,11 +2387,11 @@
       var planIntent = !!(state.q && PLAN_INTENT.test(state.q));
       var planCard = planIntent ? planCardHtml() : "";
       if (!list.length) {
-        wrap.innerHTML = planCard + (state.q
+        wrap.innerHTML = planCard + (gapBanner || (state.q
           ? '<div class="empty-box">没有匹配「' + esc(state.q) + '」的型号。可以换个说法' +
             '（例如用「显卡」代「显卡支架」、「机械键盘」代「键盘」），' +
             '或直接看 <a href="plans.html">26 套整机配置单</a>。</div>'
-          : '<div class="empty-box">\u6ca1\u6709\u5339\u914d\u9879\u3002\u53ef\u4ee5\u8bd5\u8bd5\u4e0b\u9762\u7684\u70ed\u95e8\u641c\u7d22\uff0c\u6216\u70b9\u4e0a\u65b9\u6e05\u7a7a\u6761\u4ef6\u91cd\u65b0\u7b5b\u9009\u3002</div>');
+          : '<div class="empty-box">\u6ca1\u6709\u5339\u914d\u9879\u3002\u53ef\u4ee5\u8bd5\u8bd5\u4e0b\u9762\u7684\u70ed\u95e8\u641c\u7d22\uff0c\u6216\u70b9\u4e0a\u65b9\u6e05\u7a7a\u6761\u4ef6\u91cd\u65b0\u7b5b\u9009\u3002</div>'));
         return;
       }
 
@@ -2365,7 +2426,7 @@
         groupShown = {};
       }
 
-      wrap.innerHTML = planCard + groups.map(function (g) {
+      wrap.innerHTML = planCard + gapBanner + groups.map(function (g) {
         var cid = g.cat.id;
         var total = g.items.length;
         var shown = Math.max(groupShown[cid] || GROUP_PAGE, GROUP_PAGE);
@@ -4008,6 +4069,7 @@
             '<span class="acc-rating">' + "★★★★★".slice(0, it.rating) + "</span>" + grade + "</div>" +
             (why ? '<div class="smart-why">' + esc(why) + "</div>" : "") +
             (it.valueNote ? '<div class="acc-note">' + esc(it.valueNote) + "</div>" : "") +
+            (it.priceNote ? '<div class="acc-pricenote">价格口径：' + esc(it.priceNote) + "</div>" : "") +
             productImageLink(it) +
             altsHtml +
           "</article>"

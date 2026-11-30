@@ -14,7 +14,8 @@
  *   C4  同品类多行方案：每行目标价 = 该行自己的价，不是品类最大值
  *   C5  26 套方案 × 全部行：每行要么有可推荐件，要么有「暂无可用配件」说明
  *   C6  由 npm run test:all / npm run audit:gate 承担，本文件不重复跑
- *   C7  js/models-data.js 一字未改
+ *   C7  js/models-data.js 改动受控：≤5 条，且每条被改记录必须带 priceSource + priceChecked
+ *       （ORD-35 起允许「逐条联网核价」式改动；无来源的改动一律红）
  *
  * 跑法：NODE_PATH=<含 jsdom 的 node_modules> node tests/compat.cjs
  */
@@ -543,14 +544,34 @@ const APPLE_ONLY = /Apple\s*Pencil|妙控键盘|Magic\s*Trackpad/i;
       '苹果：' + (shellOf(apple.sig) || '无壳行') + ' ; 基线：' + (shellOf(none.sig) || '无壳行'));
   }
 
-  /* ================= C7 = 数据未改 ================= */
-  console.log('\n=== C7 js/models-data.js 未被改动 ===');
-  const git = spawnSync('git', ['diff', '--name-only', 'HEAD', '--', 'js/models-data.js'], { cwd: ROOT, encoding: 'utf8' });
+  /* ================= C7 = 数据改动受控 ================= */
+  /* 原判据「一字未改」在 ORD-35 之后失效：那一批被授权逐条联网核价并改 5 条。
+     新判据不是放宽，而是换成更具体的约束 —— 改几条 + 每条改的必须带价格来源。 */
+  console.log('\n=== C7 js/models-data.js 改动受控（≤5 条 + 带来源） ===');
+  const git = spawnSync('git', ['diff', '--numstat', 'HEAD', '--', 'js/models-data.js'], { cwd: ROOT, encoding: 'utf8' });
   if (git.status !== 0) {
-    skip('C7 models-data.js 未改', 'git 不可用，跳过（' + String(git.stderr || '').trim().slice(0, 80) + '）');
+    skip('C7 models-data.js 改动受控', 'git 不可用，跳过（' + String(git.stderr || '').trim().slice(0, 80) + '）');
   } else {
-    const changed = String(git.stdout || '').trim();
-    ok('C7 相对 HEAD，js/models-data.js 无改动', changed === '', changed ? '被改动：' + changed : '0 处改动（本次是逻辑层修复，不动数据）');
+    const ns = String(git.stdout || '').trim();
+    if (!ns) {
+      ok('C7 相对 HEAD，js/models-data.js 无改动', true, '0 处改动');
+    } else {
+      const parts = ns.split(/\s+/);
+      const add = Number(parts[0]) || 0, del = Number(parts[1]) || 0;
+      ok('C7a 被改记录 ≤ 5 条（只有逐条核价才允许改数据）', add <= 5 && del <= 5,
+        '新增 ' + add + ' 行 / 删除 ' + del + ' 行');
+
+      const d = spawnSync('git', ['diff', '-U0', 'HEAD', '--', 'js/models-data.js'], { cwd: ROOT, encoding: 'utf8' });
+      const adds = String(d.stdout || '').split('\n').filter(function (l) {
+        return l.charAt(0) === '+' && l.slice(0, 3) !== '+++';
+      });
+      const noSrc = adds.filter(function (l) {
+        return l.indexOf('priceSource') < 0 || l.indexOf('priceChecked') < 0;
+      });
+      ok('C7b 每条被改记录都带 priceSource + priceChecked（没有来源的价格不收）',
+        adds.length === add && noSrc.length === 0,
+        '改 ' + adds.length + ' 条，缺来源 ' + noSrc.length + ' 条');
+    }
   }
 
   /* ================= 汇总 ================= */
