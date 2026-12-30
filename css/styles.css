@@ -1464,16 +1464,16 @@ a.entry-card .card-title { margin-top: 0; }
 .acc-hl { padding: 0 2px; border-radius: 3px; color: inherit; font-weight: 700; background: rgba(250, 204, 21, .62); box-shadow: inset 0 -2px 0 rgba(234, 179, 8, .55); }
 [data-theme="dark"] .acc-hl { color: #fef3c7; background: rgba(250, 204, 21, .34); box-shadow: inset 0 -2px 0 rgba(250, 204, 21, .5); }
 
-.acc-group { margin-bottom: 14px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-card); box-shadow: var(--shadow); overflow: hidden; }
+.acc-group { margin-bottom: 10px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-card); box-shadow: var(--shadow); overflow: hidden; }
 .acc-group-head {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 14px 18px 10px;
+  padding: 8px 18px 6px;
 }
 .acc-group-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--color-text); flex: 1 1 auto; }
 .acc-group-count { font-size: 13px; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
-.acc-group-body { padding: 0 18px 18px; }
+.acc-group-body { padding: 0 18px 12px; }
 .acc-group-more {
   display: block;
   width: 100%;
@@ -1928,3 +1928,70 @@ button.btn-primary { border: 0; }
 .start-title { font-size: 17px; font-weight: 700; color: var(--color-text); }
 .start-desc { font-size: 13.5px; line-height: 1.7; color: var(--color-text-soft); }
 .start-go { margin-top: auto; padding-top: 8px; font-size: 13px; font-weight: 600; color: var(--color-primary); }
+
+/* ===========================================================
+   配件页首屏让位（ORD-33 任务 2）
+   实测基线：结果区 #accWrap 距顶 2011px，首屏可见卡 0 张。
+   拆解：section 上留白 76 + 标题区 185 + 价格说明 46 + 顶栏 33
+        + 搜索 81 + 设备行 163 + 筛选面板 1176（品牌 215 个 chip 占 890）
+   做法：留白压到 18 · 标题压成一行 · 品类词单行横滑 ·
+        设备/价位/品牌/场景 收进 <details>（默认收起，高度 ~40）
+   =========================================================== */
+.section-dense { padding: 12px 0 64px; }
+
+.acc-topbar { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; }
+@media (max-width: 720px) { .acc-scope { display: none; } }
+.acc-h1 { font-size: clamp(19px, 2.2vw, 25px); font-weight: 800; letter-spacing: -.4px; margin: 0; line-height: 1.2; }
+.acc-scope { font-size: 12.5px; line-height: 1.4; color: var(--color-text-soft); margin: 0; }
+.acc-scope b { color: var(--color-text); font-weight: 700; }
+
+/* 品类词：单行横向滑动，不换行堆高 */
+.acc-cats-line { margin: 4px 0 4px; }
+.acc-cats-line .filter-chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; scrollbar-width: thin; }
+.acc-cats-line .chip { flex: 0 0 auto; }
+
+/* 价位 / 品牌 / 场景：抽屉，默认收起。品牌有 215 个 chip，展开就是 890px */
+.acc-filters {
+  border: 1px solid var(--color-border); border-radius: 10px;
+  padding: 0 14px; margin: 4px 0 8px; background: var(--color-card);
+}
+.acc-filters > summary {
+  cursor: pointer; padding: 7px 0; font-size: 13px; font-weight: 700;
+  color: var(--color-text); list-style: none; display: flex; align-items: center; gap: 6px;
+}
+.acc-filters > summary::-webkit-details-marker { display: none; }
+.acc-filters > summary::before { content: "▸"; font-size: 12px; color: var(--color-primary); transition: transform .18s ease; }
+.acc-filters[open] > summary::before { transform: rotate(90deg); }
+.acc-filters-note { font-size: 12.5px; font-weight: 400; color: var(--color-text-soft); }
+.acc-filters .filter-panel {
+  border: 0; box-shadow: none; padding: 4px 0 12px; margin: 0; background: transparent;
+}
+.acc-filters .acc-devices { margin: 4px 0 10px; }
+
+/* 浏览态紧凑卡：首屏一屏能看到 3 个品类的入口，而不是 1 个品类的 3 张大卡。
+   点「加载更多」或搜索/筛选后回到完整卡片，信息一个不少。 */
+.acc-card-mini { padding: 8px 12px; gap: 3px; }
+.acc-card-mini .acc-name { font-size: 14.5px; margin: 0; line-height: 1.35; }
+.acc-card-mini .acc-mini-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.acc-card-mini .acc-price { font-size: 15px; }
+.acc-card-mini .acc-mini-specs {
+  font-size: 12px; line-height: 1.5; color: var(--color-text-soft);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.acc-card-mini .acc-cat { font-size: 11.5px; }
+.acc-card-mini .grade { margin-left: 4px; }
+
+/* 诚实标记：参数没核到 / 备注里写了需核对，卡片上直接看得见（ORD-33 任务 3） */
+.acc-unverified {
+  display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap;
+  color: #92400e; background: rgba(251, 191, 36, .16);
+  border: 1px solid rgba(251, 191, 36, .45);
+}
+:root[data-theme="dark"] .acc-unverified { color: #fcd34d; background: rgba(251, 191, 36, .12); }
+
+/* 顶栏右侧：条数 + 排序 + 视图切换。原先这两块各占 33px 独立成行，
+   收到顶栏同一行里，首屏就能多露出一行卡（ORD-33 任务 2 的像素账）。 */
+.acc-topbar-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.acc-topbar-tools .acc-count { margin: 0; }
+.acc-topbar-tools .top-tabs { margin: 0; }

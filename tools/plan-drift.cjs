@@ -97,8 +97,25 @@ baseRows.forEach(function (r) { baseMap[curKey(r)] = r; });
 /* ---------- accept 处理 ---------- */
 if (mode === '--accept') {
   const target = args[1];
+  /* accept 必须带「谁」和「为什么」（ORD-33 任务 5 / PAIN-12）。
+     没有理由的 accept 会让这道闸退化成橡皮章：指纹一更新，闸就绿了，
+     而「为什么改、改得对不对」一个字都没留下。
+     by / why 都是必填，缺任一直接拒绝 —— 宁可让人多打一行字，也不要一份查不出原因的历史。 */
+  const flag = function (name) {
+    const i = args.indexOf('--' + name);
+    return i > -1 ? String(args[i + 1] || '').trim() : '';
+  };
+  const by = flag('by');
+  const why = flag('why');
   if (!target || target.indexOf(':') === -1) {
-    console.error('用法：node tools/plan-drift.cjs --accept <planId>:<part>');
+    console.error('用法：node tools/plan-drift.cjs --accept <planId>:<part> --by <谁> --why <为什么>');
+    process.exit(2);
+  }
+  if (!by || !why) {
+    console.error('拒绝 accept：--by 与 --why 都是必填。');
+    console.error('  缺 by  → 以后没人知道是谁改的');
+    console.error('  缺 why → 以后没人知道为什么改（这道闸就变成橡皮章）');
+    console.error('用法：node tools/plan-drift.cjs --accept <planId>:<part> --by <谁> --why <为什么>');
     process.exit(2);
   }
   const pid = target.split(':')[0];
@@ -114,6 +131,8 @@ if (mode === '--accept') {
     plan: pid,
     part: part,
     at: new Date().toISOString(),
+    by: by,
+    why: why,
     diff: old
       ? { config: [old.config, cur.config], price: [old.price, cur.price] }
       : { config: [null, cur.config], price: [null, cur.price] },
@@ -124,7 +143,8 @@ if (mode === '--accept') {
   accepts.push(rec);
   base._accepts = accepts;
   fs.writeFileSync(BASE_PATH, JSON.stringify(base, null, 1) + '\n');
-  console.log('  已接受漂移：' + target);
+  console.log('  已接受漂移：' + target + '（by ' + by + '）');
+  console.log('  理由：' + why);
   console.log('  留痕：' + JSON.stringify(rec.diff));
   console.log('  注意：三段验证（目标价 → 选件 → 兼容性）必须由审计复核后，');
   console.log('        才算这次改动被认可。本命令只更新指纹，不做任何验证。');
@@ -191,6 +211,14 @@ const acceptBad = accepts.filter(function (a) {
   return !a.at || !a.diff || !a.note;
 });
 chk('每次 accept 都有留痕（时间 + diff + 说明）', acceptBad.length === 0, { 留痕不全: acceptBad });
+/* 留痕里必须有 by 与 why：who + when + why 三样齐，才叫可审计的历史。
+   老记录（ORD-33 之前）没有 by/why，这里按「空数组」处理 —— 基线现在是空的，
+   将来真有老记录，会在这一行暴露出来而不是被默默放过。 */
+const acceptNoReason = accepts.filter(function (a) {
+  return !a.by || !a.why;
+});
+chk('每次 accept 都带 by（谁）与 why（为什么）', acceptNoReason.length === 0,
+  { '缺理由的 accept': acceptNoReason });
 
 console.log('\n结果：PASS ' + pass + ' / FAIL ' + fail);
 console.log('（本闸守的是跨线传导链 #1：改配置单行 → 改目标价 → 改选件 → 改兼容性）');

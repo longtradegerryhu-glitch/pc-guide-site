@@ -145,6 +145,49 @@ function run(mutate) {
   return json;
 }
 
+/* ===== ORD-38 新契约：mutation 必须证明真的落到了靶上 =====
+ * 审计 ORD-36/37 指出：注入实验如果改的是「别的记录 / 字段没被用到」，
+ * 闸照样 PASS —— 那不是「规则正确」，是「空注入」。
+ * 所以每个场景跑之前先 diff 一次数据：打印「靶 id / 字段 / 改前 / 改后」，
+ * 改前改后相同 → 主动报「空注入」并把该场景作废（记 FAIL）。 */
+function snapOf(Mx) {
+  const o = {};
+  Object.keys(Mx).forEach(c => (Mx[c] || []).forEach(x => { o[c + '|' + x.id] = JSON.stringify(x); }));
+  return o;
+}
+const BASE_SNAP = snapOf(M);
+function mutatedSnap(mutate) {
+  const c2 = { window: {} };
+  c2.window.window = c2.window;
+  vm.createContext(c2);
+  vm.runInContext(raw + BOOT.replace('%MUT%', mutate || ''), c2, { filename: 'mutated.js' });
+  return snapOf(c2.window.PC_MODELS);
+}
+function diffFields(base, now) {
+  const keys = new Set(Object.keys(base).concat(Object.keys(now)));
+  const diffs = [];
+  keys.forEach(k => {
+    const a = base[k], b = now[k];
+    if (a === b) return;
+    if (a === undefined) { diffs.push({ target: k, field: '(新增整条)', before: '(无)', after: (JSON.parse(b).name || '') }); return; }
+    if (b === undefined) { diffs.push({ target: k, field: '(被删除)', before: '(有)', after: '(无)' }); return; }
+    const A = JSON.parse(a), B = JSON.parse(b);
+    const fields = new Set(Object.keys(A).concat(Object.keys(B)));
+    fields.forEach(f => {
+      const va = JSON.stringify(A[f]), vb = JSON.stringify(B[f]);
+      if (va !== vb) diffs.push({ target: k, field: f, before: va === undefined ? '(无)' : va, after: vb === undefined ? '(无)' : vb });
+    });
+  });
+  return diffs;
+}
+function showDiffs(diffs) {
+  if (!diffs.length) return;
+  diffs.slice(0, 6).forEach(d => {
+    console.log('        改动落地: ' + d.target + ' . ' + d.field + '  ' + d.before + ' → ' + d.after);
+  });
+  if (diffs.length > 6) console.log('        ... 另有 ' + (diffs.length - 6) + ' 处字段改动');
+}
+
 console.log('== 价格闸 · 注入自证 ==');
 console.log('注入起点（重复组）: ' + target.catId + ' ' + target.idA + ' / ' + target.idB + ' = [' + target.lo + ',' + target.hi + ']');
 console.log('P2 注入目标: ' + plain.catId + ' ' + plain.id);
@@ -153,9 +196,16 @@ console.log('');
 
 let pass = 0, failCount = 0;
 CASES.forEach(c => {
+  const diffs = diffFields(BASE_SNAP, mutatedSnap(c.mutate));
   const r = run(c.mutate);
   const ids = new Set(r.fails.map(f => f.id));
   const errs = [];
+  /* 空注入判定：除 R0（本来就不改数据）外，必须有至少 1 处字段真的变了 */
+  if (c.id === 'R0') {
+    if (diffs.length !== 0) errs.push('R0 不该改动任何数据，实测改了 ' + diffs.length + ' 处 = 基线自身有问题');
+  } else if (diffs.length === 0) {
+    errs.push('空注入：mutate 跑完数据一个字节都没变（靶子没打中），该场景作废');
+  }
   if (c.expectZero && r.fails.length !== 0) {
     errs.push('期望 0 FAIL，实测 ' + r.fails.length + ' 条：' + r.fails.map(f => f.id).join(','));
   }
@@ -170,10 +220,12 @@ CASES.forEach(c => {
     console.log('  FAIL ' + c.id + ' [' + c.kind + '] ' + c.title);
     errs.forEach(e => console.log('        → ' + e));
     console.log('        实测 FAIL 判据: ' + (r.fails.map(f => f.id).join(',') || '(无)'));
+    if (c.id !== 'R0') showDiffs(diffs);
   } else {
     pass++;
     console.log('  PASS ' + c.id + ' [' + c.kind + '] ' + c.title +
       ' → ' + (r.fails.length ? '红了 ' + [...new Set(r.fails.map(f => f.id))].join(',') : '未红（按设计）'));
+    if (c.id !== 'R0') showDiffs(diffs);
   }
 });
 
@@ -190,6 +242,6 @@ if (missing.length) {
   console.log('\n  PASS 恒真自检：' + HARD.length + ' 条硬判据全部有注入用例覆盖');
 }
 
-console.log('\n结果：PASS ' + pass + ' / FAIL ' + failCount);
+console.log('\n结果：PASS ' + pass + ' / FAIL ' + failCount + '（每个场景都已 diff 验证改动真的落到靶上；空注入会记 FAIL）');
 fs.rmSync(tmpDir, { recursive: true, force: true });
 process.exit(failCount ? 1 : 0);

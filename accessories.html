@@ -7,7 +7,7 @@
   <title>配件与榜单 · 电脑使用指南与配套硬件总结</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Crect x='7' y='8' width='18' height='12' rx='2' fill='white'/%3E%3Crect x='13' y='21' width='6' height='3' fill='white'/%3E%3Crect x='10' y='25' width='12' height='2' rx='1' fill='white'/%3E%3C/svg%3E" />
   <link rel="canonical" href="https://www.pc-guide.icu/accessories" />
-  <link rel="stylesheet" href="css/styles.css?v=29027ed9" />
+  <link rel="stylesheet" href="css/styles.css?v=7d5a2144" />
   <!-- SEO: Open Graph / Twitter Card / JSON-LD -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="zh_CN" />
@@ -46,23 +46,33 @@
   </header>
 
   <main id="main">
-    <!-- ===== 配件与价格 ===== -->
-    <section class="section" id="accessories">
+    <!-- ===== 配件与价格 =====
+         首屏让位（ORD-33 任务 2）：原来标题区 + 价格说明 + 搜索 + 设备 + 四组筛选共 2011px，
+         用户打开这一页第一眼看到的是筛选区，0 张卡片（真机 Edge CDP 实测，见 wr-20261030-ord33.md）。
+         现在：标题压成一行 + 搜索框提到最上；品类词单行横滑；价位/品牌/场景收进 <details> 抽屉。
+         目标：结果区距顶 ≤ 600px，首屏就能看到卡。 -->
+    <section class="section section-dense" id="accessories">
       <div class="container">
-        <div class="section-head reveal">
-          <span class="section-kicker">ACCESSORIES</span>
-          <h1 class="section-title">配件与榜单</h1>
-          <p class="section-desc">按设备与品类逐层收窄，用关键词或筛选定位型号；价格区间为 2026-10 参考行情，以电商实时价为准。库中 1209 条记录里含 49 条同型号重复登记，展示时合并成一条，所以卡片数会少于 1209。</p>
+        <div class="acc-topbar">
+          <h1 class="acc-h1">配件与榜单</h1>
+          <p class="acc-scope">库内 <b>1209</b> 条记录 · 去重后 <b>1160</b> 款 · 价格 <b>2026-10</b> 参考行情</p>
+          <div class="acc-topbar-tools">
+            <p class="acc-count" id="accCount"></p>
+            <label class="acc-sort-label">
+              <span>排序</span>
+              <select class="acc-sort" id="accSort" aria-label="排序方式">
+                <option value="default">按品类分组</option>
+                <option value="ratingDesc">推荐度从高到低</option>
+                <option value="gradeDesc">性价比等级优先</option>
+              </select>
+            </label>
+            <div class="filter-chips top-tabs" id="accTopTabs">
+              <button type="button" class="chip active" data-view="all">全部配件</button>
+              <button type="button" class="chip" data-view="top">性价比 TOP 榜</button>
+            </div>
+          </div>
         </div>
 
-        <div class="price-note reveal">本页价格为 <strong>2026-10 参考行情</strong>，波动较快；每张卡片下方均有「淘宝查价 / 京东查价」按钮，点击直达官方搜索页查看<strong>实时价格</strong>。</div>
-
-                <div class="filter-chips top-tabs" id="accTopTabs">
-          <button type="button" class="chip active" data-view="all">全部配件</button>
-          <button type="button" class="chip" data-view="top">性价比 TOP 榜</button>
-        </div>
-
-        <div id="viewAll">
         <div class="acc-search reveal">
           <div class="acc-search-row">
             <input type="search" id="accSearch" class="acc-search-input" autocomplete="off"
@@ -72,38 +82,32 @@
           <div class="acc-hot" id="accHot" role="group" aria-label="热门搜索"></div>
           <span class="acc-search-hint" id="accSearchHint" role="status" aria-live="polite"></span>
         </div>
-        <div class="acc-devices reveal" id="accDevices" role="group" aria-label="按设备类型筛选"></div>
-        <div class="filter-panel reveal">
-          <div class="filter-group">
-            <span class="filter-label">品类</span>
-            <div class="filter-chips" id="accCats"></div>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">价位</span>
-            <div class="filter-chips" id="accBudget"></div>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">品牌</span>
-            <div class="filter-chips" id="accBrands"></div>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">使用场景</span>
-            <div class="filter-chips" id="accScenes"></div>
-          </div>
+
+        <div id="viewAll">
+        <div class="acc-cats-line">
+          <div class="filter-chips" id="accCats"></div>
         </div>
+
+        <details class="acc-filters" id="accFilters">
+          <summary>更多筛选<span class="acc-filters-note">设备 / 价位 / 品牌 / 使用场景</span></summary>
+          <div class="filter-panel">
+            <div class="acc-devices" id="accDevices" role="group" aria-label="按设备类型筛选"></div>
+            <div class="filter-group">
+              <span class="filter-label">价位</span>
+              <div class="filter-chips" id="accBudget"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">品牌</span>
+              <div class="filter-chips" id="accBrands"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">使用场景</span>
+              <div class="filter-chips" id="accScenes"></div>
+            </div>
+          </div>
+        </details>
         <div class="acc-active" id="accActive" hidden></div>
 
-        <div class="acc-toolbar">
-          <p class="acc-count" id="accCount"></p>
-          <label class="acc-sort-label">
-            <span>排序</span>
-            <select class="acc-sort" id="accSort" aria-label="排序方式">
-              <option value="default">按品类分组</option>
-              <option value="ratingDesc">推荐度从高到低</option>
-              <option value="gradeDesc">性价比等级优先</option>
-            </select>
-          </label>
-        </div>
         <div class="acc-grid" id="accWrap"></div>
         </div><!-- /viewAll -->
 
@@ -138,13 +142,13 @@
 
   <button id="backToTop" class="back-to-top" aria-label="回到顶部" title="回到顶部">↑</button>
 
-  <script src="js/data.js?v=50444ba1"></script>
+  <script src="js/data.js?v=be43e99b"></script>
   <script src="js/models.js?v=ae188197"></script>
-  <script src="js/models-data.js?v=4873107d"></script>
+  <script src="js/models-data.js?v=c88e8b7e"></script>
   <script src="js/dup-core.js?v=f88edd18"></script>
   <script src="js/specs-schema.js?v=1c9a412b"></script>
   <script src="js/compat-map.js?v=817be088"></script>
-  <script src="js/recommend.js?v=684cbdce"></script>
+  <script src="js/recommend.js?v=4b277652"></script>
   <script src="js/main.js?v=fbaca3a3"></script>
   <script src="js/ai.js?v=a33e2691"></script>
   <script>

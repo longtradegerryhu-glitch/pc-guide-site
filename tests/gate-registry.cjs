@@ -52,6 +52,8 @@ const REQUIRED = [
   'tests/price-audit.cjs',
   /* 误伤推荐闸：命中很多但没有一个是用户要的（ORD-33 R6） */
   'tests/mis-hit.cjs',
+  /* W 类物理兼容闸：配件到底能不能装上去（W3–W8，ORD-33 补；W1/W2 在尺子里） */
+  'tests/w-compat.cjs',
   /* 自指：元闸不跑，就等于没人看着「闸有没有被删」 */
   'tests/gate-registry.cjs'
 ];

@@ -520,11 +520,6 @@
   function mid(p) { return (p[0] + p[1]) / 2; }
 
   /* 配置单某类部件的型号行文本 */
-  function planRowOf(plan, names) {
-    var rows = (plan.parts || []).filter(function (r) { return names.indexOf(r[0]) !== -1; });
-    return rows.length ? String(rows[0][1] || "") : "";
-  }
-
   /* 库内型号与配置单行文本匹配，命中即「配置单同款」。
      配置单常用简称（R5 9600X、i5-14600KF），而库内是全称，
      所以除了整段比对，还要拿型号里的数字加字母组合（如 14600KF、B760M）去对。 */
@@ -673,6 +668,23 @@
          （混进去会被「静音 +2 / 颜值 +2」压掉，等于没设偏好）。
          brandPref 为空或未知 → null → pickOne 走原逻辑，一个字节都不变。 */
       fn.brandOf = BRAND_RE[brandPref] || null;
+      /* 「拍照」偏好不能只靠关键词 +1 计分（ORD-33 V 类真缺陷）：
+         kw 里含「主摄」，千元机规格里写「5000 万主摄」也算命中，
+         于是 8500 预算的拍照任务被推成 Redmi K100 Pro Max（¥4499）。
+         影像素质在库里的真实信号是 style 里的「影像旗舰 / 顶级旗舰」与
+         specs 里的「潜望 / 长焦 / 大底 / 1英寸」。把这条单独拎出来做排序首要因子，
+         而不是混进 hit 计分被价格距离压掉。 */
+      fn.cameraRank = (pref === "p_camera") ? function (it) {
+        var strong = /影像|潜望|长焦|大底|1英寸|一英寸|徕卡|蔡司|哈苏/;
+        var styleHit = strong.test(String(it.style || "")) ? 3 : 0;
+        var specHit = 0;
+        var sp = String(it.specs || "");
+        if (/潜望/.test(sp)) specHit += 2;
+        if (/长焦/.test(sp)) specHit += 1;
+        if (/大底|1英寸|一英寸|英寸大底/.test(sp)) specHit += 2;
+        var noteHit = /影像|潜望|长焦/.test(String(it.valueNote || "")) ? 1 : 0;
+        return styleHit + specHit + noteHit;
+      } : null;
       return fn;
     }
 
@@ -739,6 +751,12 @@
       if (liked.length) { pool = liked; if (preferOverAnchor) skipAnchor = true; }
     }
     var ranked = pool.slice().sort(function (a, b) {
+      /* 拍照偏好：影像素质先于价格距离。否则「恰好落在目标价上」的入门机会赢，
+         而用户点「最看重拍照」就是想为影像多花钱。 */
+      if (bias && bias.cameraRank) {
+        var ca = bias.cameraRank(a), cb = bias.cameraRank(b);
+        if (ca !== cb) return cb - ca;
+      }
       var da = Math.abs(mid(a.price) - target), db = Math.abs(mid(b.price) - target);
       if (da !== db) return da - db;
       var d = (gradeOrder[b.valueGrade] || 0) - (gradeOrder[a.valueGrade] || 0);
@@ -754,11 +772,21 @@
       return Math.abs(mid(a.price) - target) - Math.abs(mid(b.price) - target);
     })[0] : null;
     /* 预算明显高于配置单同款时不再锁死同款：否则预算拉满也只能拿到模板里那件入门型号 */
-    if (anchorTop && !skipAnchor && (minAnchorMid === undefined || mid(anchorTop.price) >= minAnchorMid)) {
+    /* 拍照偏好要能推翻「配置单同款」：模板里那一行点的是哪台机，是模板的选择，
+       不是用户的选择。用户点了「最看重拍照」，就该拿影像素质最好的那台 ——
+       哪怕它不在模板里。只在这一条上开例外（cameraRank 有分且同款没分），
+       其他偏好一律不动原有的同款锁定，避免把整套配置单换掉。 */
+    var cameraOverride = false;
+    if (anchorTop && !skipAnchor && bias && bias.cameraRank && ranked.length) {
+      if (bias.cameraRank(anchorTop) === 0 && bias.cameraRank(ranked[0]) > 0) cameraOverride = true;
+    }
+    if (anchorTop && !skipAnchor && !cameraOverride &&
+        (minAnchorMid === undefined || mid(anchorTop.price) >= minAnchorMid)) {
       top = anchorTop;
       isAnchor = true;
     } else {
       top = ranked[0] || null;
+      skipAnchor = skipAnchor || cameraOverride;
     }
     if (!top) return null;
     var alts = ranked.filter(function (it) { return it.id !== top.id; }).slice(0, 2);
@@ -882,7 +910,14 @@
       if (WHOLE_BUDGET_SHARE[cid]) {
         var lapTarget = laptopBudgetTarget(priceText, budgetCap, WHOLE_BUDGET_SHARE[cid]);
         if (lapTarget > 0) {
-          target = lapTarget;
+          /* 本体行也要吃「最看重什么」的加码（ORD-33 V 类真缺陷）。
+             原来 target 直接等于 lapTarget，把上面算好的 targetScale / scaleOf 全丢了 ——
+             于是「最看重拍照 + 8500 预算」推出的手机落在 ¥4399，
+             比预算低了一个档：偏好在这类整机本体行上等于没设。
+             上限 1.2 是算出来的：手机本体占比 0.8，再加超过 20% 就会挤掉配件的钱，
+             合计会冲出用户给的总预算（V 类区间上限 8000 会立刻红）。 */
+          var pscale = scaleOf ? scaleOf(cid) : 1;
+          target = lapTarget * (pscale > 1 ? Math.min(pscale, 1.2) : pscale);
           minAnchorMid = lapTarget * 0.6;
         }
       }
@@ -1351,6 +1386,7 @@
     var GROUP_PAGE = 24;   // 每组首屏渲染条数
     var LOAD_STEP = 24;    // 「加载更多」每次追加条数
     var groupShown = {};   // 品类 id -> 已加载条数
+    var lastBrowse = false; // 上一轮渲染是不是「浏览态」（决定「加载更多」的步长口径）
 
     var state = { device: "all", cat: "all", scene: "all", look: "all", budget: "all", brand: "all", sort: "default", q: "" };
 
@@ -1379,7 +1415,7 @@
       "游戏手机": "phone", "iphone": "phone", "phone": "phone",
       "平板": "tablet", "学习平板": "tablet", "ipad": "tablet", "手写平板": "tablet",
       "影音平板": "tablet", "tablet": "tablet",
-      "充电器": "charger", "充电头": "charger", "快充": "charger", "氮化锡": "charger",
+      "充电器": "charger", "充电头": "charger", "快充": "charger", "氮化镓": "charger",
       "数据线": "charger", "type-c": "charger", "线束": "charger", "移动电源": "charger",
       "充电宝": "charger", "车充": "charger", "无线充电": "charger", "投屏器": "charger",
       "转接器": "charger", "otg": "charger", "插线板": "charger",
@@ -1844,10 +1880,6 @@
       return { rank: rank, struct: struct };
     }
 
-    function matchRank(item, catId, toks, structSet) {
-      return matchInfo(item, catId, toks, structSet).rank;
-    }
-
     /* 命中关键词高亮，单字不高亮以免整页都是标记 */
     function hl(text, toks) {
       var out = esc(text);
@@ -2132,6 +2164,34 @@
       }
     }
 
+    /* ── 诚实标记（ORD-33 任务 3）──────────────────────────────────────────
+       数据层早就写明了「哪些信息没核实」：194 条带 specsMissingNonEmpty、
+       90 条 valueNote 里写着「未核到 / 需核对 / 以官方为准」。
+       但页面上一个地方都没显示 —— 用户以为这个站比它自己知道的更确定。
+       标记做成灰黄小徽章，不是红色警告：要让用户知道「这里有不确实」，
+       而不是「这里很危险」。 */
+    function unverifiedOf(it) {
+      var miss = it.specsMissing;
+      var hasMiss = Array.isArray(miss) ? miss.length > 0 : !!miss;
+      var weakNote = /未核到|需核对|以官方为准/.test(it.valueNote || "");
+      if (!hasMiss && !weakNote) return "";
+      var why = hasMiss ? "这条的规格参数没有全部核实到" : "这条的备注里写明了需要人工核对";
+      return '<span class="acc-unverified" title="' + esc(why) + '">参数待核</span>';
+    }
+
+    /* 浏览态紧凑卡：首屏一屏三个品类，而不是一个品类的三张大卡。
+       搜索 / 筛选后一律回到完整卡，信息一个不少。 */
+    function cardMiniHtml(o, toks) {
+      var it = o.item;
+      var grade = it.valueGrade ? '<span class="grade grade-' + it.valueGrade + '">' + it.valueGrade + "</span>" : "";
+      var spec = String(it.specs || "").replace(/;/g, " · ");
+      return '<article class="acc-card acc-card-mini reveal in">' +
+        '<h4 class="acc-name">' + hl(it.name, toks) + unverifiedOf(it) + "</h4>" +
+        '<div class="acc-mini-row"><span class="acc-price">' + fmtPrice(it.price) + "</span>" + grade + "</div>" +
+        (spec ? '<div class="acc-mini-specs">' + hl(spec, toks) + "</div>" : "") +
+      "</article>";
+    }
+
     function cardHtml(o, toks) {
       var it = o.item;
       var look = lookOf(it);
@@ -2193,7 +2253,7 @@
             '<h4 class="acc-name">' + hl(it.name, toks) + "</h4>" +
             (it.brand && it.model ? '<span class="acc-model">' + esc(it.brand + " " + it.model) + "</span>" : "") +
             "</div>" +
-            '<span class="acc-price">' + fmtPrice(it.price) + "</span>" + badge +
+            '<span class="acc-price">' + fmtPrice(it.price) + "</span>" + badge + unverifiedOf(it) +
           "</div>" +
           '<div class="acc-meta">' +
             '<span class="acc-style">' + hl(it.style, toks) + "</span>" +
@@ -2395,6 +2455,16 @@
         return;
       }
 
+      /* 浏览态 vs 结果态（ORD-33 任务 2）：
+         没有任何条件时，用户不是「在找某个东西」，而是在「看看都有什么」——
+         这时候一屏糊 24 张 CPU 卡是错的，应该一屏给多个品类的入口。
+         一旦有了关键词或筛选，就回到每个品类 24 张的结果视图。 */
+      var isBrowse = !state.q && state.device === "all" && state.cat === "all" &&
+        state.scene === "all" && state.look === "all" && state.budget === "all" &&
+        state.brand === "all" && state.sort === "default";
+      var BROWSE_N = 3;
+      lastBrowse = isBrowse;
+
       var groups = [];
       D.categories.forEach(function (cat) {
         var sub = list.filter(function (o) { return o.cat.id === cat.id; });
@@ -2429,7 +2499,8 @@
       wrap.innerHTML = planCard + gapBanner + groups.map(function (g) {
         var cid = g.cat.id;
         var total = g.items.length;
-        var shown = Math.max(groupShown[cid] || GROUP_PAGE, GROUP_PAGE);
+        var baseShown = isBrowse ? BROWSE_N : GROUP_PAGE;
+        var shown = Math.max(groupShown[cid] || baseShown, baseShown);
         var slice = g.items.slice(0, shown);
         var more = total - slice.length + (cutNote[cid] || 0);
         return '<section class="acc-group" data-cat="' + esc(cid) + '">' +
@@ -2445,11 +2516,13 @@
               : "") +
           "</div>" +
           '<div class="acc-group-body">' +
-            '<div class="acc-grid">' + slice.map(function (o) { return cardHtml(o, toks); }).join("") + "</div>" +
+            '<div class="acc-grid">' + slice.map(function (o) { return isBrowse ? cardMiniHtml(o, toks) : cardHtml(o, toks); }).join("") + "</div>" +
             (more > 0
               ? (planIntent
                   ? '<div class="acc-cut-note">还有 ' + more + ' 款，用更具体的关键词（如「显卡」「i5」）查看</div>'
-                  : '<button type="button" class="acc-group-more" data-more="' + esc(cid) + '">\u52a0\u8f7d\u66f4\u591a\uff08\u8fd8\u6709 ' + more + " \u6b3e\uff09</button>")
+                  : '<button type="button" class="acc-group-more" data-more="' + esc(cid) + '">' +
+                    (isBrowse ? "\u5c55\u5f00\u672c\u7c7b\uff08\u8fd8\u6709 " : "\u52a0\u8f7d\u66f4\u591a\uff08\u8fd8\u6709 ") +
+                    more + " \u6b3e\uff09</button>")
               : "") +
           "</div>" +
         "</section>";
@@ -2465,7 +2538,8 @@
       wrap.querySelectorAll(".acc-group-more").forEach(function (b) {
         b.addEventListener("click", function () {
           var cid = b.getAttribute("data-more");
-          groupShown[cid] = (groupShown[cid] || GROUP_PAGE) + LOAD_STEP;
+          var base = lastBrowse ? 3 : GROUP_PAGE;
+          groupShown[cid] = Math.max(groupShown[cid] || base, base) + LOAD_STEP;
           renderCards();
         });
       });
@@ -3093,16 +3167,6 @@
       sets.forEach(function (s, i) { if (s.main) mainSetIdx = i; });
 
       // 3) 配件推荐跟着当前展示的整机方案走，避免整机与配件档次脱节
-      function picksOf(p) {
-        return p ? focus.map(function (catId) {
-          return pickItems(catId, use, pref, budgetCap, p, intensity, look);
-        }).filter(Boolean) : [];
-      }
-      function totalsOf(p, pk) {
-        var lo = p ? p.price[0] : 0, hi = p ? p.price[1] : 0;
-        (pk || []).forEach(function (x) { lo += x.item.price[0]; hi += x.item.price[1]; });
-        return [lo, hi];
-      }
       var curPlan = plan;
       var curRows = [];
       // 导出文本也用全套部件，避免导出结果只剩外设
@@ -3147,23 +3211,6 @@
         '<span class="tag-pill">' + esc(existTxt) + "</span>";
       if (look && look !== "any" && styleOf(look)) {
         profile += '<span class="tag-pill">' + esc(styleOf(look).name) + "</span>";
-      }
-
-      function picksHtmlOf(pk) {
-        return pk.map(function (p) {
-          var item = p.item;
-          var cat = p.cat;
-          return (
-            '<div class="pick-item">' +
-              '<span class="pick-icon">' + cat.icon + "</span>" +
-              '<div class="pick-main"><span class="pick-name">' + esc(item.name) + "</span>" +
-              '<span class="pick-why">' + esc(p.why) + "</span>" +
-              productImageLink(item) +
-              "</div>" +
-              '<span class="pick-price">' + fmtPrice(item.price) + "</span>" +
-            "</div>"
-          );
-        }).join("");
       }
 
       var lookHtml = "";
@@ -3354,76 +3401,6 @@
         var bestScore = scoreOf(best);
         return score > bestScore ? pl : best;
       }, band[0]);
-    }
-
-    function pickItems(catId, use, pref, budgetCap, plan, intensity, look) {
-      var cat = D.categories.filter(function (c) { return c.id === catId; })[0];
-      if (!cat) return null;
-      // 目标价位取方案配置单同类部件价位
-      var targets = planPartTargets(plan);
-      var allowance = targets.byCat[catId] || budgetCap * 0.2;
-      if (catId === "cooler" && use.indexOf("portable") === -1) allowance = Math.max(allowance, 150);
-      // 电源与机箱同属 psu 类别；推荐「电源」位时排除机箱（与快速推荐同口径）
-      var pool = cat.items;
-      if (catId === "psu") {
-        var onlyPsu = pool.filter(function (it) { return (it.style || "").indexOf("电源") !== -1; });
-        if (onlyPsu.length) pool = onlyPsu;
-      }
-
-      var scored = pool.map(function (it) {
-        var s = 0;
-        // 场景匹配
-        it.use.forEach(function (u) { if (use.indexOf(u) > -1) s += 3; });
-        // 人群匹配
-        it.audience.forEach(function (a) {
-          var pids = use.map(function (u) {
-            return u === "office" ? "office" : u === "game" ? "gamer" : u === "create" ? "creator" : "mobile";
-          });
-          if (pids.indexOf(a) > -1) s += 2;
-        });
-        // 预算匹配：越贴近目标价位且不超支越优。权重须高于性价比等级，
-        // 否则高预算会被 S 级甜点件（通常正是中端价位）一路压回低档。
-        var mid = (it.price[0] + it.price[1]) / 2;
-        var ratio = allowance > 0 ? mid / allowance : 1;
-        if (ratio <= 1) s += 2 + 5 * ratio;
-        else if (ratio <= 1.5) s += 2;
-        else s -= 3;
-        // 偏好加成
-        if (pref === "quiet" && it.tags.indexOf("静音") > -1) s += 2;
-        if (pref === "rgb" && it.tags.indexOf("RGB") > -1) s += 2;
-        if (pref === "ergo" && it.tags.indexOf("人体工学") > -1) s += 2;
-        if (pref === "value" && it.tags.indexOf("高性价比") > -1) s += 1;
-        if (look && look !== "any" && lookOf(it) === look) s += 3;
-        s += it.rating * 0.5;
-        // 性价比等级加权
-        if (it.valueGrade && gradeOrder[it.valueGrade] !== undefined) s += gradeOrder[it.valueGrade];
-        // 重度使用：静音/散热优先
-        if (intensity === "heavy" && (it.tags.indexOf("静音") > -1 || it.tags.indexOf("散热") > -1)) s += 2;
-        return { item: it, score: s };
-      }).sort(function (a, b) { return b.score - a.score; });
-
-      var top = scored[0];
-      if (!top || top.score <= 0) return null;
-
-      var why = "推荐理由：";
-      var reasons = [];
-      var hitUse = top.item.use.filter(function (u) { return use.indexOf(u) > -1; });
-      if (hitUse.length) reasons.push("契合" + hitUse.map(function (u) { return useLabels[u]; }).join("/") + "场景");
-      var mid = (top.item.price[0] + top.item.price[1]) / 2;
-      if (mid <= allowance) reasons.push("在预算内");
-      if (pref === "quiet" && top.item.tags.indexOf("静音") > -1) reasons.push("静音调校好");
-      if (pref === "rgb" && top.item.tags.indexOf("RGB") > -1) reasons.push("RGB 灯效");
-      if (pref === "ergo" && top.item.tags.indexOf("人体工学") > -1) reasons.push("符合人体工学");
-      if (look && look !== "any" && lookOf(top.item) === look) {
-        var _st = styleOf(look);
-        if (_st) reasons.push("契合" + _st.name + "风格");
-      }
-      if (top.item.valueGrade) reasons.push("性价比等级 " + top.item.valueGrade);
-      if (top.item.rating >= 5) reasons.push("推荐度满分");
-      if (!reasons.length) reasons.push("综合性价比高");
-      why += reasons.join("，") + "。" + (top.item.valueNote || top.item.specs);
-
-      return { cat: cat, item: top.item, why: why };
     }
 
     render();
@@ -3939,82 +3916,6 @@
     }
 
     // 推荐理由：基于用途与强度
-    function pickWhy(item, use, intensity) {
-      var parts = [];
-      if (use && item.use.indexOf(use) !== -1) parts.push("适配" + (useLabels[use] || use) + "场景");
-      if (intensity === "heavy" && (item.valueGrade === "S" || item.valueGrade === "A")) parts.push("高强度下性价比高");
-      if (intensity === "light" && (item.valueGrade === "S" || item.valueGrade === "A")) parts.push("预算内最优解");
-      return parts.length ? "推荐理由：" + parts.join("、") : "";
-    }
-
-    function recommendItems(plan, use, intensity, needMonitor) {
-      var cats = needMonitor
-        ? ["cpu", "gpu", "cooler", "monitor", "input", "audio", "psu"]
-        : ["cpu", "gpu", "cooler", "input", "audio", "psu"];
-      var out = [];
-      var capBase = plan.price[1];
-      var cap = intensity === "light" ? capBase * 0.72
-              : intensity === "heavy" ? capBase * 1.08
-              : capBase * 0.92;
-      var base = mid(plan.price);
-      var targets = planPartTargets(plan);
-      var hasGpu = !!(plan.parts || []).filter(function (r) { return r[0] === "显卡"; }).length;
-      var partNames = {
-        cpu: ["CPU"], gpu: ["显卡"], cooler: ["散热"], monitor: ["显示器"],
-        input: ["键鼠"], audio: ["音频", "耳机/音箱"], psu: ["电源"]
-      };
-      cats.forEach(function (cid) {
-        // 核显机不推独显
-        if (cid === "gpu" && !hasGpu) return;
-        var cat = null;
-        D.categories.forEach(function (c) { if (c.id === cid) cat = c; });
-        if (!cat || !cat.items.length) return;
-        // 用途严格匹配
-        var items = cat.items.filter(function (it) {
-          if (!use) return true;
-          return it.use.indexOf(use) !== -1;
-        });
-        if (!items.length) items = cat.items.slice();
-        var rowText = planRowOf(plan, partNames[cid]);
-
-        // 键鼠拆成键盘、鼠标两张卡，组合目标价 55/45 拆分
-        if (cid === "input") {
-          var combo = targets.byCat.input ? targets.byCat.input / (PART_SPLIT["键鼠"] || 1) : base * 0.05;
-          combo = Math.min(combo, cap);
-          var segs = rowText.split(/[+＋]/);
-          var kbItems = items.filter(function (it) { return (it.style || "").indexOf("键盘") !== -1; });
-          var msItems = items.filter(function (it) { return (it.style || "").indexOf("鼠标") !== -1; });
-          var kbPick = pickOne(kbItems.length ? kbItems : items, combo * 0.55, segs[0] || "", cat.items);
-          var msPick = pickOne(msItems.length ? msItems : items, combo * 0.45, segs[1] || "", cat.items);
-          if (kbPick) out.push({ cat: cat, label: "键盘", pick: kbPick });
-          if (msPick) out.push({ cat: cat, label: "鼠标", pick: msPick });
-          return;
-        }
-        if (cid === "psu") {
-          // psu 类别含机箱，电源位须先排除
-          var onlyPsu = items.filter(function (it) { return (it.style || "").indexOf("电源") !== -1; });
-          if (onlyPsu.length) items = onlyPsu;
-          // SFX 仅 ITX 用，现有方案不需要
-          var noSfx = items.filter(function (it) { return (it.specs || "").indexOf("SFX") === -1; });
-          if (noSfx.length) items = noSfx;
-        }
-        if (cid === "audio") {
-          // 音频不走价位窗口，按场景过滤取等级最高者
-          var ranked = items.slice().sort(function (a, b) {
-            var d = (gradeOrder[b.valueGrade] || 0) - (gradeOrder[a.valueGrade] || 0);
-            return d !== 0 ? d : b.rating - a.rating;
-          });
-          if (ranked[0]) out.push({ cat: cat, pick: { item: ranked[0], anchor: false, alts: ranked.slice(1, 3) } });
-          return;
-        }
-        // 目标价位取配置单同类部件价位，未列的按整机中值 3% 兜底
-        var target = Math.min(targets.byCat[cid] || base * 0.03, cap);
-        var p = pickOne(items, target, rowText, cat.items);
-        if (p) out.push({ cat: cat, pick: p });
-      });
-      return out;
-    }
-
     btn.addEventListener("click", function () {
       if (!state.budget || !state.use) {
         wrap.innerHTML = '<div class="empty-box">请先选择「预算」和「用途」，再点击生成推荐。</div>';
