@@ -224,79 +224,79 @@
   "softOnly": 0
  },
  "gpu.vram": {
-  "hit": 61,
-  "total": 61,
+  "hit": 65,
+  "total": 65,
   "pct": 100,
   "req": 1,
   "softOnly": 0
  },
  "gpu.vramType": {
-  "hit": 60,
-  "total": 61,
-  "pct": 98.4,
+  "hit": 64,
+  "total": 65,
+  "pct": 98.5,
   "req": 1,
   "softOnly": 0
  },
  "gpu.busWidth": {
-  "hit": 27,
-  "total": 61,
-  "pct": 44.3,
+  "hit": 31,
+  "total": 65,
+  "pct": 47.7,
   "req": 1,
   "softOnly": 0
  },
  "gpu.cuda": {
   "hit": 8,
-  "total": 61,
-  "pct": 13.1,
+  "total": 65,
+  "pct": 12.3,
   "req": 0,
   "softOnly": 0
  },
  "gpu.tdp": {
-  "hit": 38,
-  "total": 61,
-  "pct": 62.3,
+  "hit": 42,
+  "total": 65,
+  "pct": 64.6,
   "req": 1,
   "softOnly": 18
  },
  "gpu.powerConn": {
-  "hit": 4,
-  "total": 61,
-  "pct": 6.6,
+  "hit": 8,
+  "total": 65,
+  "pct": 12.3,
   "req": 1,
   "softOnly": 5
  },
  "gpu.length": {
   "hit": 2,
-  "total": 61,
-  "pct": 3.3,
+  "total": 65,
+  "pct": 3.1,
   "req": 0,
   "softOnly": 0
  },
  "gpu.slots": {
   "hit": 0,
-  "total": 61,
+  "total": 65,
   "pct": 0,
   "req": 0,
   "softOnly": 0
  },
  "gpu.outputs": {
-  "hit": 4,
-  "total": 61,
-  "pct": 6.6,
+  "hit": 8,
+  "total": 65,
+  "pct": 12.3,
   "req": 1,
   "softOnly": 0
  },
  "gpu.recPSU": {
   "hit": 1,
-  "total": 61,
-  "pct": 1.6,
+  "total": 65,
+  "pct": 1.5,
   "req": 0,
   "softOnly": 0
  },
  "gpu.arch": {
-  "hit": 16,
-  "total": 61,
-  "pct": 26.2,
+  "hit": 20,
+  "total": 65,
+  "pct": 30.8,
   "req": 0,
   "softOnly": 7
  },
@@ -378,72 +378,72 @@
   "softOnly": 1
  },
  "psu.wattage": {
-  "hit": 53,
-  "total": 53,
+  "hit": 57,
+  "total": 57,
   "pct": 100,
   "req": 1,
   "softOnly": 0
  },
  "psu.efficiency": {
   "hit": 46,
-  "total": 53,
-  "pct": 86.8,
+  "total": 57,
+  "pct": 80.7,
   "req": 1,
   "softOnly": 3
  },
  "psu.standard": {
   "hit": 36,
-  "total": 53,
-  "pct": 67.9,
+  "total": 57,
+  "pct": 63.2,
   "req": 1,
   "softOnly": 1
  },
  "psu.form": {
   "hit": 20,
-  "total": 53,
-  "pct": 37.7,
+  "total": 57,
+  "pct": 35.1,
   "req": 1,
   "softOnly": 0
  },
  "psu.modular": {
   "hit": 44,
-  "total": 53,
-  "pct": 83,
+  "total": 57,
+  "pct": 77.2,
   "req": 1,
   "softOnly": 2
  },
  "psu.length": {
   "hit": 5,
-  "total": 53,
-  "pct": 9.4,
+  "total": 57,
+  "pct": 8.8,
   "req": 0,
   "softOnly": 0
  },
  "psu.fanSize": {
   "hit": 3,
-  "total": 53,
-  "pct": 5.7,
+  "total": 57,
+  "pct": 5.3,
   "req": 0,
   "softOnly": 0
  },
  "psu.pcie5": {
   "hit": 13,
-  "total": 53,
-  "pct": 24.5,
+  "total": 57,
+  "pct": 22.8,
   "req": 0,
   "softOnly": 2
  },
  "psu.cap": {
   "hit": 6,
-  "total": 53,
-  "pct": 11.3,
+  "total": 57,
+  "pct": 10.5,
   "req": 0,
   "softOnly": 3
  },
  "psu.warranty": {
   "hit": 24,
-  "total": 53,
-  "pct": 45.3,
+  "total": 57,
+  "pct": 42.1,
   "req": 1,
   "softOnly": 5
  },
@@ -533,64 +533,64 @@
  },
  "cooler.type": {
   "hit": 28,
-  "total": 54,
-  "pct": 51.9,
+  "total": 63,
+  "pct": 44.4,
   "req": 1,
   "softOnly": 13
  },
  "cooler.radSize": {
   "hit": 15,
-  "total": 54,
-  "pct": 27.8,
+  "total": 63,
+  "pct": 23.8,
   "req": 0,
   "softOnly": 8
  },
  "cooler.height": {
   "hit": 25,
-  "total": 54,
-  "pct": 46.3,
+  "total": 63,
+  "pct": 39.7,
   "req": 1,
   "softOnly": 1
  },
  "cooler.tdpRating": {
   "hit": 27,
-  "total": 54,
-  "pct": 50,
+  "total": 63,
+  "pct": 42.9,
   "req": 1,
   "softOnly": 1
  },
  "cooler.heatpipes": {
   "hit": 20,
-  "total": 54,
-  "pct": 37,
+  "total": 63,
+  "pct": 31.7,
   "req": 0,
   "softOnly": 0
  },
  "cooler.sockets": {
   "hit": 13,
-  "total": 54,
-  "pct": 24.1,
+  "total": 63,
+  "pct": 20.6,
   "req": 1,
   "softOnly": 0
  },
  "cooler.fanSize": {
   "hit": 10,
-  "total": 54,
-  "pct": 18.5,
+  "total": 63,
+  "pct": 15.9,
   "req": 0,
   "softOnly": 1
  },
  "cooler.fanCount": {
-  "hit": 9,
-  "total": 54,
-  "pct": 16.7,
+  "hit": 10,
+  "total": 63,
+  "pct": 15.9,
   "req": 0,
   "softOnly": 2
  },
  "cooler.rgb": {
-  "hit": 8,
-  "total": 54,
-  "pct": 14.8,
+  "hit": 10,
+  "total": 63,
+  "pct": 15.9,
   "req": 0,
   "softOnly": 4
  },
@@ -771,197 +771,197 @@
  },
  "network.wifiStd": {
   "hit": 33,
-  "total": 40,
-  "pct": 82.5,
+  "total": 43,
+  "pct": 76.7,
   "req": 1,
   "softOnly": 0
  },
  "network.band": {
   "hit": 18,
-  "total": 40,
-  "pct": 45,
+  "total": 43,
+  "pct": 41.9,
   "req": 1,
   "softOnly": 2
  },
  "network.speed": {
   "hit": 22,
-  "total": 40,
-  "pct": 55,
+  "total": 43,
+  "pct": 51.2,
   "req": 1,
   "softOnly": 6
  },
  "network.lanSpeed": {
   "hit": 21,
-  "total": 40,
-  "pct": 52.5,
+  "total": 43,
+  "pct": 48.8,
   "req": 1,
   "softOnly": 10
  },
  "network.lanPorts": {
   "hit": 26,
-  "total": 40,
-  "pct": 65,
+  "total": 43,
+  "pct": 60.5,
   "req": 1,
   "softOnly": 6
  },
  "network.mesh": {
   "hit": 10,
-  "total": 40,
-  "pct": 25,
+  "total": 43,
+  "pct": 23.3,
   "req": 1,
   "softOnly": 3
  },
  "network.antennas": {
   "hit": 5,
-  "total": 40,
-  "pct": 12.5,
+  "total": 43,
+  "pct": 11.6,
   "req": 0,
   "softOnly": 0
  },
  "network.usb": {
-  "hit": 4,
-  "total": 40,
-  "pct": 10,
+  "hit": 7,
+  "total": 43,
+  "pct": 16.3,
   "req": 0,
   "softOnly": 1
  },
  "network.mem": {
   "hit": 2,
-  "total": 40,
-  "pct": 5,
+  "total": 43,
+  "pct": 4.7,
   "req": 0,
   "softOnly": 2
  },
  "network.fanless": {
   "hit": 5,
-  "total": 40,
-  "pct": 12.5,
+  "total": 43,
+  "pct": 11.6,
   "req": 0,
   "softOnly": 0
  },
  "stand.screenSize": {
   "hit": 28,
-  "total": 40,
-  "pct": 70,
+  "total": 46,
+  "pct": 60.9,
   "req": 1,
   "softOnly": 2
  },
  "stand.load": {
   "hit": 25,
-  "total": 40,
-  "pct": 62.5,
+  "total": 46,
+  "pct": 54.3,
   "req": 1,
   "softOnly": 1
  },
  "stand.heightRange": {
-  "hit": 5,
-  "total": 40,
-  "pct": 12.5,
+  "hit": 7,
+  "total": 46,
+  "pct": 15.2,
   "req": 0,
   "softOnly": 0
  },
  "stand.tilt": {
   "hit": 2,
-  "total": 40,
-  "pct": 5,
+  "total": 46,
+  "pct": 4.3,
   "req": 0,
   "softOnly": 1
  },
  "stand.rotate": {
   "hit": 3,
-  "total": 40,
-  "pct": 7.5,
+  "total": 46,
+  "pct": 6.5,
   "req": 0,
   "softOnly": 1
  },
  "stand.armCount": {
   "hit": 7,
-  "total": 40,
-  "pct": 17.5,
+  "total": 46,
+  "pct": 15.2,
   "req": 0,
   "softOnly": 14
  },
  "stand.clampMax": {
   "hit": 4,
-  "total": 40,
-  "pct": 10,
+  "total": 46,
+  "pct": 8.7,
   "req": 0,
   "softOnly": 0
  },
  "stand.material": {
-  "hit": 10,
-  "total": 40,
-  "pct": 25,
+  "hit": 16,
+  "total": 46,
+  "pct": 34.8,
   "req": 0,
   "softOnly": 1
  },
  "stand.warranty": {
   "hit": 0,
-  "total": 40,
+  "total": 46,
   "pct": 0,
   "req": 0,
   "softOnly": 0
  },
  "dock.hostIface": {
   "hit": 16,
-  "total": 34,
-  "pct": 47.1,
+  "total": 38,
+  "pct": 42.1,
   "req": 1,
   "softOnly": 0
  },
  "dock.usbPorts": {
-  "hit": 24,
-  "total": 34,
-  "pct": 70.6,
+  "hit": 28,
+  "total": 38,
+  "pct": 73.7,
   "req": 1,
   "softOnly": 3
  },
  "dock.hdmi": {
   "hit": 25,
-  "total": 34,
-  "pct": 73.5,
+  "total": 38,
+  "pct": 65.8,
   "req": 1,
   "softOnly": 0
  },
  "dock.dpPorts": {
   "hit": 2,
-  "total": 34,
-  "pct": 5.9,
+  "total": 38,
+  "pct": 5.3,
   "req": 0,
   "softOnly": 0
  },
  "dock.lanSpeed": {
   "hit": 22,
-  "total": 34,
-  "pct": 64.7,
+  "total": 38,
+  "pct": 57.9,
   "req": 1,
   "softOnly": 1
  },
  "dock.pdPower": {
   "hit": 25,
-  "total": 34,
-  "pct": 73.5,
+  "total": 38,
+  "pct": 65.8,
   "req": 1,
   "softOnly": 0
  },
  "dock.cardReader": {
-  "hit": 7,
-  "total": 34,
-  "pct": 20.6,
+  "hit": 11,
+  "total": 38,
+  "pct": 28.9,
   "req": 0,
   "softOnly": 4
  },
  "dock.maxRes": {
   "hit": 21,
-  "total": 34,
-  "pct": 61.8,
+  "total": 38,
+  "pct": 55.3,
   "req": 0,
   "softOnly": 0
  },
  "dock.compat": {
-  "hit": 5,
-  "total": 34,
-  "pct": 14.7,
+  "hit": 9,
+  "total": 38,
+  "pct": 23.7,
   "req": 1,
   "softOnly": 2
  },
@@ -1183,71 +1183,71 @@
   "softOnly": 0
  },
  "charger.power": {
-  "hit": 38,
-  "total": 41,
-  "pct": 92.7,
+  "hit": 43,
+  "total": 46,
+  "pct": 93.5,
   "req": 1,
   "softOnly": 0
  },
  "charger.pdMax": {
-  "hit": 2,
-  "total": 41,
-  "pct": 4.9,
+  "hit": 7,
+  "total": 46,
+  "pct": 15.2,
   "req": 0,
   "softOnly": 0
  },
  "charger.capacity": {
   "hit": 9,
-  "total": 41,
-  "pct": 22,
+  "total": 46,
+  "pct": 19.6,
   "req": 0,
   "softOnly": 0
  },
  "charger.ports": {
-  "hit": 18,
-  "total": 41,
-  "pct": 43.9,
+  "hit": 23,
+  "total": 46,
+  "pct": 50,
   "req": 1,
   "softOnly": 0
  },
  "charger.protocol": {
-  "hit": 18,
-  "total": 41,
-  "pct": 43.9,
+  "hit": 23,
+  "total": 46,
+  "pct": 50,
   "req": 1,
   "softOnly": 0
  },
  "charger.wireless": {
   "hit": 6,
-  "total": 41,
-  "pct": 14.6,
+  "total": 46,
+  "pct": 13,
   "req": 0,
   "softOnly": 0
  },
  "charger.gan": {
-  "hit": 6,
-  "total": 41,
-  "pct": 14.6,
+  "hit": 10,
+  "total": 46,
+  "pct": 21.7,
   "req": 0,
-  "softOnly": 9
+  "softOnly": 10
  },
  "charger.foldPlug": {
-  "hit": 3,
-  "total": 41,
-  "pct": 7.3,
+  "hit": 6,
+  "total": 46,
+  "pct": 13,
   "req": 0,
   "softOnly": 1
  },
  "charger.weight": {
   "hit": 7,
-  "total": 41,
-  "pct": 17.1,
+  "total": 46,
+  "pct": 15.2,
   "req": 0,
   "softOnly": 0
  },
  "charger.cableIncluded": {
   "hit": 0,
-  "total": 41,
+  "total": 46,
   "pct": null,
   "req": 0,
   "softOnly": 0

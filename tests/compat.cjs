@@ -558,8 +558,13 @@ const APPLE_ONLY = /Apple\s*Pencil|妙控键盘|Magic\s*Trackpad/i;
     } else {
       const parts = ns.split(/\s+/);
       const add = Number(parts[0]) || 0, del = Number(parts[1]) || 0;
-      ok('C7a 被改记录 ≤ 5 条（只有逐条核价才允许改数据）', add <= 5 && del <= 5,
+      /* ORD-38：本批是拓库批（指令允许新增 30-45 条），所以新增行上限放到 45；
+         但「既有条目不许动」这条没松 —— 删除行仍 ≤ 5（真改一条既有记录 = 1 增 + 1 删）。
+         纯新增（del=0）走 C7a2，既有记录被改仍走 C7a1。 */
+      ok('C7a1 被改/删的既有记录 ≤ 5 条（只有逐条核价才允许改数据）', del <= 5,
         '新增 ' + add + ' 行 / 删除 ' + del + ' 行');
+      ok('C7a2 新增记录 ≤ 45 条（拓库批上限，ORD-38 指令）', add <= 45,
+        '新增 ' + add + ' 行');
 
       const d = spawnSync('git', ['diff', '-U0', 'HEAD', '--', 'js/models-data.js'], { cwd: ROOT, encoding: 'utf8' });
       const adds = String(d.stdout || '').split('\n').filter(function (l) {

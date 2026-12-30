@@ -11,9 +11,11 @@
  * 退出码：有硬 FAIL → 1；只有「报出项」→ 0。
  *
  * 判据分三类：
- *   硬 FAIL   拦得住才算闸（P1 P2 P3 P4 P5 P7 P9）
- *   报清单    结构性数据债，本批不修，但每次运行都要看得见（P6 P8 + 若干子项）
+ *   硬 FAIL   拦得住才算闸（P1 P2 P3 P3-重叠 P4 P7 P9）
+ *   报清单    结构性数据债，本批不修，但每次运行都要看得见（P5 P6 P8 + 若干子项）
  *   棘轮      存量问题写进基线豁免，新增/改动一律 FAIL（P3 P4 P9）
+ *   注：P5（价格×rating 极差>2）因数域只有 3/4/5 而恒真不可达（ORD-38 第五节②），
+ *       已从硬判据降级为报出项 —— 恒真判据不许留在文件里冒充闸。
  */
 'use strict';
 
@@ -147,6 +149,37 @@ sections.push(['P3 同型号价格冲突（互斥）', '存量豁免 ' + p3exemp
 p3exempt.forEach(x => note('P3-存量', x.name + ' ' + JSON.stringify(x.ranges)));
 
 /* =========================================================
+ * P3b 重复组「价格重叠但不同」清单（ORD-38 第五节①）
+ * 判据：同 (品类, brand, model) 的重复组里，价格区间有重叠但不完全相等。
+ *   存量：只报不卡（合并取并集，并集仍覆盖着其中至少一条真实报价）
+ *   新增：组里只要有一条 id 不在基线 knownIds 里 → 硬 FAIL
+ *         （拓库进来的新条目不许产生价格重叠）
+ * ======================================================= */
+const p3over = [], p3overNew = [];
+groups.forEach(g => {
+  if (g.list.length < 2) return;
+  const ranges = g.list.map(x => [x.price[0], x.price[1]]);
+  const allSame = ranges.every(r => r[0] === ranges[0][0] && r[1] === ranges[0][1]);
+  if (allSame) return;
+  let anyOverlap = false;
+  for (let i = 0; i < ranges.length; i++) {
+    for (let j = i + 1; j < ranges.length; j++) {
+      if (dup.overlaps(ranges[i], ranges[j])) anyOverlap = true;
+    }
+  }
+  if (!anyOverlap) return;
+  const newOnes = g.list.filter(x => !knownIds.has(x.id));
+  const line = g.catId + ' / ' + g.brand + ' ' + g.model + ' ' + JSON.stringify(ranges) + ' ids=' + g.list.map(x => x.id).join(',');
+  p3over.push(line);
+  if (newOnes.length) {
+    p3overNew.push(line + '｜涉及新增：' + newOnes.map(x => x.id).join(','));
+    fail('P3-重叠', '新增条目与同型号记录价格重叠但不相等：' + line);
+  }
+});
+sections.push(['P3b 重复组「价格重叠但不同」', '存量 ' + p3over.length + ' 组（只报不卡）· 涉及新增条目 ' + p3overNew.length + ' 组（硬 FAIL）']);
+p3over.forEach(x => note('P3-重叠但不同', x));
+
+/* =========================================================
  * P4 重复条目合并失真
  * 判据：dup-core 合并取并集，并集宽度 / 组内最宽单条 > 1.5 → 合并出来的区间
  *       已经不代表任何一个真实报价，用户看到的是「虚胖价」。
@@ -183,10 +216,12 @@ groups.forEach(g => {
 sections.push(['P4-统计 重复组价格完全一致', dupSame + ' / ' + groups.length + ' 组（合并取并集，不要求一致；不一致的 43 组靠 P3/P4 的棘轮管）']);
 
 /* =========================================================
- * P5 价格与 rating 自洽
- * 判据：品类内按下限分 4 档，同档 rating 极差 > 2 → FAIL
- * 现状：rating 只有 3/4/5，极差上界就是 2 → 本判据当前**不可达**（恒真）。
- *       所以另加 P5-报出：极差 == 2 的档列清单（3 分与 5 分同价档）
+ * P5 价格与 rating 自洽 ——【报出项，不是硬闸】（ORD-38 第五节②）
+ * 原判据：品类内按下限分 4 档，同档 rating 极差 > 2 → FAIL
+ * 现状：rating 只有 3/4/5，极差上界就是 2 → 原判据**永不可达**（恒真）。
+ *       恒真判据留在硬判据里是「冒充闸」：它永远绿，什么错都拦不住。
+ *       按 ORD-38 降级为报出项：极差 > 2（说明值域已扩）与极差 == 2 都进清单。
+ *       恢复硬闸的前提：rating 改成 1-5 以上多档（重分级那批）。
  * ======================================================= */
 const p5bad = [], p5rep = [], p5hist = {};
 cats.forEach(c => {
@@ -204,8 +239,8 @@ cats.forEach(c => {
     else if (rng === 2) p5rep.push(line + ' ' + JSON.stringify(rs));
   }
 });
-p5bad.forEach(x => fail('P5', '同价位档 rating 极差 > 2：' + x));
-sections.push(['P5 价格 × rating 自洽', '违反 ' + p5bad.length + ' 档 · 极差分布 ' + JSON.stringify(p5hist) + '（rating 取值 3/4/5，极差上界 2 → 本判据当前不可达，见 P5-报出）']);
+p5bad.forEach(x => note('P5-报出', '极差 > 2（rating 值域已扩，可评估恢复硬闸）：' + x));
+sections.push(['P5 价格 × rating 自洽【报出项，非硬闸】', '极差 > 2 的档 ' + p5bad.length + ' · 极差分布 ' + JSON.stringify(p5hist) + '（rating 仅 3/4/5 → 原硬判据恒真不可达，已按 ORD-38 第五节降级为报出项）']);
 p5rep.forEach(x => note('P5-报出', x));
 
 /* =========================================================
@@ -268,6 +303,16 @@ cats.forEach(c => {
 });
 sections.push(['P8 单一评级占比 > 60%（只报不卡）', p8.length + ' 个品类']);
 p8.forEach(x => note('P8-报出', x));
+/* ORD-38 第三节：P8 清单重分级前不许删；「只报新增」= 基线名单（knownIds）之外的新条目
+   逐条列出并标 NEW，基线内老条目不逐条刷屏（它们的评级分布在上面统计段里）。 */
+const p8new = [];
+rows.forEach(({ catId, it }) => {
+  if (knownIds.size > 0 && !knownIds.has(it.id)) {
+    p8new.push(catId + ' / ' + it.id + ' ' + it.name + ' grade=' + it.valueGrade);
+  }
+});
+sections.push(['P8-NEW 相对基线新增条目的评级（标 NEW，只报不卡）', p8new.length + ' 条（基线名单 ' + knownIds.size + ' 条不逐条列）']);
+p8new.forEach(x => note('P8-NEW', x));
 
 /* =========================================================
  * P9 新条目准入 + 价格过期
@@ -275,7 +320,12 @@ p8.forEach(x => note('P8-报出', x));
  *     且 priceWide 时必须带 priceNote
  * 报：priceChecked 距今天数 > 90 → 「价格过期」清单
  * ======================================================= */
-const TODAY = new Date('2026-11-30T00:00:00+08:00');
+/* ORD-38：TODAY 不再写死（原写死 2026-11-30 —— 新条目 2026-12-29 核价会算出负数天）。
+   用运行时当天 00:00（+08:00），P9 stale 判定与「价格时效」陈述都跟着真实日期走。 */
+const TODAY = (() => {
+  const d = new Date();
+  return new Date(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T00:00:00+08:00');
+})();
 const DAY = 86400000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const p9new = [], p9bad = [], p9stale = [], p9noDate = [];
@@ -306,7 +356,22 @@ sections.push(['P9-报出 老条目无核价日期', p9noDate.length + ' / ' + t
 if (p9stale.length) p9stale.slice(0, 20).forEach(x => note('P9-过期', x));
 
 /* 价格时效陈述 —— 这是审计结论，必须每次跑都打出来 */
-sections.push(['价格时效（审计结论）', '数据头部只写「2026-10 参考行情」（无日）· 站上最新 priceChecked = 2026-11-30（仅 5 条）· 其余 ' + p9noDate.length + ' 条无日期。按 2026-10-01 起算距今 60 天，按 10-10 起算 51 天']);
+const checkedDates = rows.map(r => r.it.priceChecked).filter(v => has(v) && DATE_RE.test(String(v))).sort();
+const latestChecked = checkedDates.length ? checkedDates[checkedDates.length - 1] : '(无)';
+const latestCount = checkedDates.filter(v => v === latestChecked).length;
+sections.push(['价格时效（审计结论）', '数据头部只写「2026-10 参考行情」（无日）· 站上有 priceChecked 的 ' + checkedDates.length + ' 条，最新 = ' + latestChecked + '（' + latestCount + ' 条）· 其余 ' + p9noDate.length + ' 条无日期']);
+
+/* ---------------- 范围决定（不做的事，ORD-38 第四节） ---------------- */
+const DECISIONS = [
+  {
+    date: '2026-12-09', topic: 'HDD 机械硬盘', decision: '本批不做，不进库',
+    source: 'ORD-38 第四节（总控决定）',
+    reason: 'HDD 的选型维度（容量/转速/CMR-SMR/噪音）与 SSD 不同，现有 ssd schema 表达不了；' +
+      '本批 7 类缺口里不含 HDD，避免为了凑数把机械盘塞进 ssd 品类造成排序与筛选失真。' +
+      '等 ssd schema 补上介质/转速字段后再单独开批。'
+  }
+];
+sections.push(['范围决定（本批不做）', DECISIONS.map(d => d.topic + '：' + d.decision + '（' + d.source + '）').join('；')]);
 
 /* ---------------- 基线重写 ---------------- */
 if (WRITE_BASELINE) {
@@ -334,7 +399,8 @@ if (WRITE_BASELINE) {
     note: '价格闸棘轮基线。存量冲突按「组指纹」豁免；区间一改指纹就变 → 立即 FAIL。--write-baseline 重写。',
     total: total,
     knownIds: rows.map(r => r.it.id),
-    legacyConflicts: legacyConflicts
+    legacyConflicts: legacyConflicts,
+    decisions: DECISIONS
   };
   fs.writeFileSync(BASELINE_FILE, JSON.stringify(out, null, 1) + '\n', 'utf8');
   console.log('基线已写入 ' + path.relative(ROOT, BASELINE_FILE) + '：' + rows.length + ' 个 id · ' + Object.keys(legacyConflicts).length + ' 组存量冲突');
@@ -357,7 +423,7 @@ if (AS_JSON) {
   }
 }
 const hard = fails.length;
-const hardJudged = ['P1', 'P2', 'P3', 'P4', 'P5', 'P7', 'P9'].filter(id => !fails.some(f => f.id === id)).length;
+const hardJudged = ['P1', 'P2', 'P3', 'P3-重叠', 'P4', 'P7', 'P9'].filter(id => !fails.some(f => f.id === id)).length;
 if (!AS_JSON) {
   console.log('\n结果：硬判据 PASS ' + hardJudged + ' / FAIL ' + fails.length +
     ' · 报出项 ' + notes.length + ' 条 · 统计段 ' + sections.length + ' 段');

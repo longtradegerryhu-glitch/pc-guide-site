@@ -64,6 +64,13 @@ function edit(root, file, from, to, tag) {
   console.log('        [注入 ' + tag + '] 文件指纹 ' + before + ' → ' + after + '（已变，非空注入）');
 }
 
+/* 非字符串替换类注入（搬家 / 批量删）也要打印靶与改前改后；改前改后相同 → 空注入 */
+function report(tag, file, before, after) {
+  if (before === after) throw new Error('空注入：' + tag + ' 改前改后相同');
+  const clip = x => String(x).replace(/\s+/g, ' ').slice(0, 90);
+  console.log('        [注入 ' + tag + '] 靶: ' + file + ' | 改前: 「' + clip(before) + '」 | 改后: 「' + clip(after) + '」');
+}
+
 function runGate(root) {
   const r = spawnSync(process.execPath, [path.join(root, 'tests', 'promises.cjs')], {
     cwd: root, encoding: 'utf8', timeout: 180000,
@@ -109,8 +116,12 @@ const CASES = [
         s = s.replace(re, '');
       });
       fs.writeFileSync(plans, s, 'utf8');
+      report('move-plans', 'plans.html', grab.join(' | '), '(4 个挂载点已移出)');
       const e404 = path.join(root, '404.html');
-      fs.writeFileSync(e404, fs.readFileSync(e404, 'utf8').replace('</body>', grab.join('\n') + '\n</body>'), 'utf8');
+      const before404 = fs.readFileSync(e404, 'utf8');
+      const after404 = before404.replace('</body>', grab.join('\n') + '\n</body>');
+      report('move-404', '404.html', '</body>', grab.join(' | ') + ' </body>');
+      fs.writeFileSync(e404, after404, 'utf8');
     },
     expect: ['P1b', 'P1c']
   },
@@ -119,14 +130,18 @@ const CASES = [
     mutate: (root) => {
       /* 只改 </head> 之后的部分：head 里的 meta description 与 og:description 保留原词。
          旧判据的 claimed 来自 8 页拼接的整串，meta 也算 → 删正文删不干净它照样绿。 */
+      let changed = 0, files = 0;
       fs.readdirSync(root).filter(f => /\.html$/.test(f)).forEach(f => {
         const p = path.join(root, f);
         const s = fs.readFileSync(p, 'utf8');
         const i = s.indexOf('</head>');
         if (i < 0) return;
         const head = s.slice(0, i), body = s.slice(i);
-        fs.writeFileSync(p, head + body.replace(/预算适配器/g, '预算工具'), 'utf8');
+        const next = head + body.replace(/预算适配器/g, '预算工具');
+        if (next !== s) { changed += (body.match(/预算适配器/g) || []).length; files++; fs.writeFileSync(p, next, 'utf8'); }
       });
+      report('body-claim', '*.html（</head> 之后正文）', '预算适配器', '预算工具');
+      console.log('        [注入 body-claim] 命中 ' + files + ' 个页面共 ' + changed + ' 处（head 内 meta 保留原词）');
     },
     expect: ['P1a', 'P1b']
   },
@@ -137,6 +152,7 @@ const CASES = [
       const s = fs.readFileSync(p, 'utf8');
       const m = s.match(/<[^>]*id="budgetResult"[^>]*>(?:<\/[a-z]+>)?/);
       if (!m) throw new Error('找不到 budgetResult');
+      report('del-mount', 'plans.html', m[0], '(删除)');
       fs.writeFileSync(p, s.replace(m[0], ''), 'utf8');
     },
     expect: ['P1b', 'P1c']
@@ -173,6 +189,7 @@ const CASES = [
         const s = fs.readFileSync(p, 'utf8');
         const out = s.replace(/\s*<a href="looks\.html" class="nav-link">颜值外观<\/a>/, '');
         if (out === s) throw new Error(f + ' 里没找到 looks 导航项');
+        report('nav-looks', f, '<a href="looks.html" class="nav-link">颜值外观</a>', '(删除)');
         fs.writeFileSync(p, out, 'utf8');
       });
     },
@@ -181,11 +198,15 @@ const CASES = [
   {
     name: 'I8 [真阳性] 从所有其它页导航里删掉 looks.html（旧 P5 恒真处）',
     mutate: (root) => {
+      let n = 0, files = 0;
       fs.readdirSync(root).filter(f => /\.html$/.test(f) && f !== 'looks.html').forEach(f => {
         const p = path.join(root, f);
         const s = fs.readFileSync(p, 'utf8');
-        fs.writeFileSync(p, s.replace(/<a href="\/?looks(\.html)?" class="nav-link[^"]*"[^>]*>颜值外观<\/a>/g, ''), 'utf8');
+        const out = s.replace(/<a href="\/?looks(\.html)?" class="nav-link[^"]*"[^>]*>颜值外观<\/a>/g, '');
+        if (out !== s) { n += (s.match(/<a href="\/?looks(\.html)?" class="nav-link/g) || []).length; files++; fs.writeFileSync(p, out, 'utf8'); }
       });
+      report('nav-all', '*.html（除 looks.html）', 'looks.html 导航项', '(删除)');
+      console.log('        [注入 nav-all] 命中 ' + files + ' 个页面共 ' + n + ' 处');
     },
     expect: ['P5b']
   },
@@ -203,6 +224,7 @@ const CASES = [
       const s = fs.readFileSync(p, 'utf8');
       const out = s.replace(/initTopList\(\);/g, '');
       if (out === s) throw new Error('没找到 initTopList() 调用');
+      report('del-initTopList', 'js/recommend.js', 'initTopList();', '(调用点删除)');
       fs.writeFileSync(p, out, 'utf8');
     },
     expect: ['P3']

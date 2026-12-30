@@ -1402,20 +1402,20 @@
       "内存": "ram", "内存条": "ram", "ram": "ram",
       "硬盘": "ssd", "固态": "ssd", "固态硬盘": "ssd", "ssd": "ssd",
       "显卡": "gpu", "独显": "gpu", "gpu": "gpu", "图形卡": "gpu",
-      "电源": "psu", "psu": "psu",
+      "电源": "psu", "psu": "psu", "ups": "psu", "ups电源": "psu",
       "机箱": "case", "箱子": "case",
       "散热": "cooler", "散热器": "cooler", "风冷": "cooler", "水冷": "cooler", "冷排": "cooler",
       "显示器": "monitor", "monitor": "monitor", "屏幕": "monitor", "显示屏": "monitor",
       "音频": "audio", "audio": "audio",
-      "网络": "network", "network": "network", "网卡": "network",
-      "支架": "stand", "stand": "stand",
-      "拓展坞": "dock", "扩展坞": "dock", "dock": "dock",
-      "笔记本": "laptop", "轻薄本": "laptop", "上网本": "laptop", "laptop": "laptop",
+      "网络": "network", "network": "network", "网卡": "network", "路由器": "network", "随身wifi": "network", "随身wiFi": "network",
+      "支架": "stand", "显示器支架": "stand", "stand": "stand",
+      "拓展坞": "dock", "扩展坞": "dock", "读卡器": "dock", "dock": "dock",
+      "笔记本": "laptop", "笔记本电脑": "laptop", "轻薄本": "laptop", "上网本": "laptop", "laptop": "laptop",
       "手机": "phone", "智能手机": "phone", "强光手机": "phone",
       "游戏手机": "phone", "iphone": "phone", "phone": "phone",
       "平板": "tablet", "学习平板": "tablet", "ipad": "tablet", "手写平板": "tablet",
       "影音平板": "tablet", "tablet": "tablet",
-      "充电器": "charger", "充电头": "charger", "快充": "charger", "氮化镓": "charger",
+      "充电器": "charger", "充电头": "charger", "快充": "charger", "氮化镓": "charger", "笔记本电源": "charger",
       "数据线": "charger", "type-c": "charger", "线束": "charger", "移动电源": "charger",
       "充电宝": "charger", "车充": "charger", "无线充电": "charger", "投屏器": "charger",
       "转接器": "charger", "otg": "charger", "插线板": "charger",
@@ -1432,6 +1432,7 @@
          条目属于该品类 —— 「笔记本支架」= laptop ∧ stand 于是必然 0 结果。
          整串作为一个键时，segmentQuery 按长度优先把它切成一个 token，不再拆成 AND。 */
       "笔记本支架": "stand", "显卡支架": "stand", "cpu散热器": "cooler",
+      "笔记本散热器": "cooler", "笔记本散热垫": "cooler",
       "电源适配器": "charger", "充电线": "charger",
       "硬盘盒": "dock", "屏幕保护": "mobileacc", "散热垫": "cooler",
       "超级本": "laptop", "超极本": "laptop", "智能穿戴": "wearable",
@@ -1441,7 +1442,7 @@
       "音箱": "audio", "麦克风": "audio", "声卡": "audio", "桌面音箱": "audio",
       "手表": "wearable", "手环": "wearable", "智能手表": "wearable", "运动手表": "wearable",
       "智能戒指": "wearable", "体脂秤": "wearable", "无人机": "wearable", "运动相机": "wearable",
-      "摄像头": "wearable", "路由器": "wearable", "智能音箱": "wearable", "台灯": "wearable",
+      "摄像头": "wearable", "智能音箱": "wearable", "台灯": "wearable",
       "相机": "wearable", "微单": "wearable"
     };
 
@@ -1452,12 +1453,9 @@
        所以这类词先讲清「库里有什么、不是什么」，drop 的连结果一起收掉。
        词表只收「实测 0 件」或「实测全是别的东西」的，不收「可能没有」的猜测。 */
     var GAP = {
-      "显卡支架": { cat: "stand", drop: true, label: "显卡支架",
-        have: "支架分类下的 40 件是笔记本支架、显示器支架、三屏支架与升降桌，没有显卡支架" },
-      "笔记本散热器": { cat: "cooler", drop: true, label: "笔记本散热器",
-        have: "散热器分类下的 54 件都是台式机 CPU 散热器（风冷 / 水冷 / 一体水），没有笔记本专用款" },
-      "笔记本散热垫": { cat: "cooler", drop: true, label: "笔记本散热垫",
-        have: "同上：库里只有台式机 CPU 散热器" },
+      /* 显卡支架 / 笔记本散热器 / 笔记本散热垫 三条已在 ORD-38 补货（stand 6 + cooler 9），
+         不再是缺口 —— 缺口表是「实测 0 件」的清单，补上货就必须从这里删掉，
+         否则 drop:true 会把刚补的真货藏起来。 */
       "2.5g网卡": { cat: "network", drop: false, label: "2.5G 网卡", head: "「2.5G 网卡」在库里只有 1 件真网卡",
         have: "写「2.5G」的 40 件里多数是带 2.5G 网口的路由器与交换机，真网卡只有 1 件" }
     };
@@ -2025,7 +2023,22 @@
         return /支架/.test(String(it.style || "") + String(it.name || ""));
       } },
       "充电线": { cat: "charger", min: 4, test: function (it) { return /线/.test(String(it.name || "")); } },
-      "屏幕保护": { cat: "mobileacc", min: 1, test: function (it) { return /膜|保护/.test(String(it.name || "")); } }
+      "屏幕保护": { cat: "mobileacc", min: 1, test: function (it) { return /膜|保护/.test(String(it.name || "")); } },
+      /* ORD-38：库里 wearable 有 3 件真摄像头（wr33 罗技 Stream Cam / wr34 小米智能摄像机 / wr35 萤石 C6N），
+         但 wearable 还有手环手表体脂秤一大堆，「摄像头」搜出来 24 张全是穿戴。
+         按 style 含「摄像」收窄 —— 收不够 min 就退回全品类（不凭空给「暂无」）。 */
+      "摄像头": { cat: "wearable", min: 3, test: function (it) { return /摄像/.test(String(it.style || "") + " " + String(it.name || "")); } },
+      /* 笔记本散热器 / 散热垫：cooler 里混着 54 件台式机 CPU 散热器，
+         不按 style 收窄的话用户搜「笔记本散热器」会吃到一堆风冷水冷。 */
+      "笔记本散热器": { cat: "cooler", min: 3, test: function (it) { return /^笔记本散热器/.test(String(it.style || "")); } },
+      "笔记本散热垫": { cat: "cooler", min: 2, test: function (it) { return /^笔记本散热垫/.test(String(it.style || "")); } },
+      /* UPS：psu 里 53 件普通电源箱会淹没 UPS，按 style/name 含 UPS 收窄 */
+      "ups": { cat: "psu", min: 3, test: function (it) { return /ups/i.test(String(it.style || "") + " " + String(it.name || "")); } },
+      "ups电源": { cat: "psu", min: 3, test: function (it) { return /ups/i.test(String(it.style || "") + " " + String(it.name || "")); } },
+      /* 随身 WiFi：network 里 24 件路由器会淹没它 */
+      "随身wifi": { cat: "network", min: 2, test: function (it) { return /随身/i.test(String(it.style || "") + " " + String(it.name || "")); } },
+      /* 读卡器：dock 里 34 件拓展坞会淹没它 */
+      "读卡器": { cat: "dock", min: 2, test: function (it) { return /读卡器/.test(String(it.style || "") + " " + String(it.name || "")); } }
     };
 
     function collect() {
@@ -2165,8 +2178,8 @@
     }
 
     /* ── 诚实标记（ORD-33 任务 3）──────────────────────────────────────────
-       数据层早就写明了「哪些信息没核实」：194 条带 specsMissingNonEmpty、
-       90 条 valueNote 里写着「未核到 / 需核对 / 以官方为准」。
+       数据层早就写明了「哪些信息没核实」：实测 194 条带 specsMissing 非空、
+       43 条 valueNote 里写着「未核到 / 需核对 / 以官方为准」（1244 条口径，2026-12-30）。
        但页面上一个地方都没显示 —— 用户以为这个站比它自己知道的更确定。
        标记做成灰黄小徽章，不是红色警告：要让用户知道「这里有不确实」，
        而不是「这里很危险」。 */

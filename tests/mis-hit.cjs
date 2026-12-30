@@ -38,13 +38,19 @@ const CASES = [
   { q: '内存条', cat: 'ram', why: '口语写法也要落到内存' },
   { q: '键鼠套装', cat: 'input', why: '套装是 input 的子类' },
   { q: '屏幕保护膜', cat: 'mobileacc', why: '贴膜属于手机配件' },
-  { q: '2.5G 网卡', cat: 'network', why: '网络设备（库里真网卡只有 1 件，靠提示条兜）' }
+  { q: '2.5G 网卡', cat: 'network', why: '网络设备（库里真网卡只有 1 件，靠提示条兜）' },
+  /* ORD-38 补货后反向验证：这三个词 ORD-33 时是「扔相近品类的缺口词」，
+     现在库里有真货，必须搜得到且落在正确品类 —— 不能再靠提示条藏货。 */
+  { q: '显卡支架', cat: 'stand', why: '补货后应给真显卡支架（stand 6 条）' },
+  { q: '笔记本散热器', cat: 'cooler', why: '补货后应给真笔记本散热器（cooler 6 条）' },
+  { q: '笔记本散热垫', cat: 'cooler', why: '补货后应给真笔记本散热垫（cooler 3 条）' }
 ];
 
-/* 缺口词：库里一件都没有的细分需求 */
+/* 缺口词：库里一件都没有的细分需求
+ * 注：ORD-38 补货后「显卡支架」「笔记本散热器」「笔记本散热垫」已有真实条目，从缺口表移出
+ * 并转进 CASES 做反向验证；当前只剩「2.5G 网卡」一个 drop:false 的真实缺口。
+ * drop:true 分支暂时没有真实数据行可测 —— 保留下面这段逻辑给未来的真缺口词用。 */
 const GAPS = [
-  { q: '显卡支架', drop: true },
-  { q: '笔记本散热器', drop: true },
   { q: '2.5G 网卡', drop: false }
 ];
 
@@ -87,7 +93,7 @@ const GAPS = [
       chk('R6a 「' + c.q + '」首屏不该全是别的品类（' + c.why + '）', false,
         { 总命中: total, 首屏8张意图品类: hit, 占比: Math.round(share * 100) + '%', 首屏: top.map(x => catOf(x) + ':' + nameOf(x).slice(0, 12)) });
     } else {
-      chk('R6a 「' + c.q + '」首屏意图品类占多数 · 总 ' + total + ' 件 · 首屏 ' + hit + '/8', true);
+      chk('R6a 「' + c.q + '」首屏意图品类占多数 · 总 ' + total + ' 件 · 首屏 ' + hit + '/' + top.length, true);
     }
   }
 

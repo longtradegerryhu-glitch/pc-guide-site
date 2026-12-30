@@ -90,8 +90,8 @@ const CASES = [
     mutate: `M['${target.catId}'].forEach(x=>{ if(x.id==='${target.idB}') x.price=[${target.lo + inner - 1},${target.lo + 2 * inner - 1}]; });`
   },
   {
-    id: 'I6', kind: '真阳性', title: 'P5 把 ' + pricey.id + ' 的 rating 改成 1，同档另一条改成 5（极差 4）',
-    expectFails: ['P5'],
+    id: 'I6', kind: '报出型', title: 'P5 把 ' + pricey.id + ' 的 rating 改成 1，同档另一条改成 5（极差 4）—— P5 已降级为报出项，必须只报不卡',
+    expectFails: [], expectZero: true, expectReport: 'P5-报出',
     mutate: `
       var arr = M['${pricey.catId}'];
       var hiId = '${pricey.id}';
@@ -125,6 +125,11 @@ const CASES = [
       Object.keys(M).forEach(c=>M[c].forEach(x=>{ if(!s && x.valueGrade==='S') s={c:c,id:x.id}; }));
       M[s.c].forEach(x=>{ if(x.id===s.id) x.price=[99999,100000]; });
     `
+  },
+  {
+    id: 'I11', kind: '真阳性', title: 'P3-重叠 新增条目与同型号记录价格重叠但不相等（ORD-38 第五节新硬判据）',
+    expectFails: ['P3-重叠'], expectAbsent: ['P3', 'P4', 'P9'],
+    mutate: `M['stand'].push({ id:'zz-test-2', brand:'佳翼', model:'iBrace-X 磁吸显卡支架', name:'佳翼 iBrace-X 磁吸显卡支架（注入重复）', searchName:'佳翼 iBrace-X 磁吸显卡支架', style:'显卡支架', price:[28,35], rating:5, valueGrade:'A', valueNote:'注入用例', use:['game'], audience:['gamer'], tags:[], specs:'测试', compat:'测试', priceSource:'注入来源', priceChecked:'2026-12-29', priceNote:'注入' });`
   }
 ];
 
@@ -232,7 +237,7 @@ CASES.forEach(c => {
 /* 恒真自检：7 条硬判据每条都要在用例表里出现过 */
 const covered = new Set();
 CASES.forEach(c => c.expectFails.forEach(id => covered.add(id)));
-const HARD = ['P1', 'P2', 'P3', 'P4', 'P5', 'P7', 'P9'];
+const HARD = ['P1', 'P2', 'P3', 'P3-重叠', 'P4', 'P7', 'P9'];
 const missing = HARD.filter(id => !covered.has(id));
 if (missing.length) {
   failCount++;
