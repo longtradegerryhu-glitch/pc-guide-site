@@ -764,6 +764,37 @@ button:focus-visible,
 .acc-brand-more:hover { border-color: var(--color-primary); background: var(--color-primary-soft, #eff6ff); }
 .acc-brand-more:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
+/* ORD-40 品牌搜索框 + 首字母分组折叠区 + 搜品牌结果提示行 */
+.acc-brand-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.acc-brand-search {
+  width: 100%; max-width: 340px; box-sizing: border-box;
+  padding: 7px 12px; border: 1px solid var(--color-border); border-radius: 8px;
+  font-size: 13px; font-family: inherit; color: var(--color-text); background: var(--color-card);
+}
+.acc-brand-search:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
+.acc-brand-search::placeholder { color: var(--color-text-soft); }
+.acc-brand-rest { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--color-border); }
+.acc-brand-letter { flex: 1 1 100%; display: flex; flex-direction: column; gap: 5px; }
+.acc-brand-letter-head {
+  font-size: 12px; font-weight: 800; color: var(--color-primary); letter-spacing: .04em;
+  padding-left: 2px;
+}
+.acc-brand-letter-body { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-brand-empty { font-size: 13px; color: var(--color-text-soft); padding: 4px 0; }
+.acc-brand-hint {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  margin: 0 0 10px; padding: 9px 14px; border: 1px solid var(--color-border);
+  border-radius: var(--radius); background: var(--color-card); font-size: 13.5px;
+}
+.acc-brand-hint b { color: var(--color-text); }
+.acc-brand-all {
+  background: none; border: 1px solid var(--color-primary); color: var(--color-primary);
+  font-size: 12.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px;
+  cursor: pointer; font-family: inherit;
+}
+.acc-brand-all:hover { background: var(--color-primary-soft, #eff6ff); }
+.acc-brand-all:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
 /* 配件卡详情区：默认收起，点「详情」展开 */
 .acc-detail { display: none; flex-direction: column; gap: 8px; border-top: 1px dashed var(--color-border); padding-top: 9px; }
 .acc-detail.open { display: flex; }

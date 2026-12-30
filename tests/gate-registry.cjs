@@ -54,6 +54,8 @@ const REQUIRED = [
   'tests/mis-hit.cjs',
   /* W 类物理兼容闸：配件到底能不能装上去（W3–W8，ORD-33 补；W1/W2 在尺子里） */
   'tests/w-compat.cjs',
+  /* 品牌筛选体验闸：搜索框 / 折叠分组 / 价格排序 / 品牌优先 / 别名合并（ORD-40 补） */
+  'tests/brand-ux.cjs',
   /* 自指：元闸不跑，就等于没人看着「闸有没有被删」 */
   'tests/gate-registry.cjs'
 ];

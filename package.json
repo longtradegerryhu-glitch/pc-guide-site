@@ -11,7 +11,7 @@
     "test:e2e": "node tests/e2e-inject-test.cjs",
     "test:reco": "node tests/reco-acceptance.cjs",
     "test:mutation:reco": "node tests/mutation-reco.cjs",
-    "test:all": "node tests/selftest-mutation.cjs && node tests/audit-search.cjs && node tests/specs-wire.cjs && node tests/compat.cjs && node tests/e2e-merge.cjs && node tests/e2e-inject-test.cjs && node tools/check-wr-refs.cjs && node tools/plan-drift.cjs --check && node tests/promises.cjs && node tests/price-audit.cjs && node tests/mis-hit.cjs && node tests/w-compat.cjs && node tests/gate-registry.cjs",
+    "test:all": "node tests/selftest-mutation.cjs && node tests/audit-search.cjs && node tests/specs-wire.cjs && node tests/compat.cjs && node tests/e2e-merge.cjs && node tests/e2e-inject-test.cjs && node tools/check-wr-refs.cjs && node tools/plan-drift.cjs --check && node tests/promises.cjs && node tests/price-audit.cjs && node tests/mis-hit.cjs && node tests/w-compat.cjs && node tests/brand-ux.cjs && node tests/gate-registry.cjs",
     "test:specs-wire": "node tests/specs-wire.cjs",
     "test:compat": "node tests/compat.cjs",
     "specs:derive": "node tools/derive-specs-obj.cjs",
@@ -33,6 +33,8 @@
     "test:mis-hit": "node tests/mis-hit.cjs",
     "test:w-compat": "node tests/w-compat.cjs",
     "test:w-compat:inject": "node tests/w-compat-inject.cjs",
+    "test:brand-ux": "node tests/brand-ux.cjs",
+    "test:brand-ux:inject": "node tests/brand-ux-inject.cjs",
     "price:baseline": "node tests/price-audit.cjs --write-baseline"
   },
   "devDependencies": {

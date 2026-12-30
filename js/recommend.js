@@ -1446,6 +1446,137 @@
       "相机": "wearable", "微单": "wearable"
     };
 
+    /* ── 品牌别名 / 父子关系（ORD-40）────────────────────────────────────────
+       只作用于「显示 / 筛选 / 搜索」三层；兼容与生态判定（ecoOfBrand / fitOf /
+       COMPAT_MAP）一个字都不改 —— 子品牌不合并是 ORD-25 的红线。
+       - 同品牌两种写法（苹果 / Apple）：合并成一个筛选入口，搜索双向命中。
+       - 父品牌含子品牌（华硕含 ROG、vivo 含 iQOO、OPPO 含 realme）：
+         父品牌入口包含子品牌条目，子品牌入口仍保留可单独筛；搜父品牌带出子品牌。 */
+    var BRAND_GROUPS = [
+      { id: "苹果", label: "苹果（含 Apple）", members: ["苹果", "Apple"], kind: "synonym", children: [] },
+      { id: "华硕", label: "华硕（含 ROG）", members: ["华硕", "ROG"], kind: "parent", children: ["ROG"] },
+      { id: "vivo", label: "vivo（含 iQOO）", members: ["vivo", "iQOO"], kind: "parent", children: ["iQOO"] },
+      { id: "OPPO", label: "OPPO（含 realme）", members: ["OPPO", "realme"], kind: "parent", children: ["realme"] }
+    ];
+    var BRAND_CHILD_PARENT = { "ROG": "华硕", "iQOO": "vivo", "realme": "OPPO" };
+    var BRAND_SEARCH_MAP = null;
+    var BRAND_NAME_BY_LOWER = null;
+
+    function brandSearchMap() {
+      if (BRAND_SEARCH_MAP) return BRAND_SEARCH_MAP;
+      var m = {}, names = {};
+      D.categories.forEach(function (cat) {
+        (cat.items || []).forEach(function (it) {
+          var b = String(it.brand || "").trim();
+          if (!b) return;
+          var lb = b.toLowerCase();
+          if (!m[lb]) m[lb] = [lb];
+          if (!names[lb]) names[lb] = b;
+        });
+      });
+      /* 同品牌双写法：Apple ↔ 苹果（双向） */
+      [["apple", "苹果"]].forEach(function (pair) {
+        pair.forEach(function (k) {
+          if (!m[k]) return;
+          pair.forEach(function (x) { if (m[x] && m[k].indexOf(x) < 0) m[k].push(x); });
+        });
+      });
+      /* 父品牌 → 子品牌（只向下扩：搜「华硕」命中 ROG，搜「ROG」不扩到整系华硕） */
+      Object.keys(BRAND_CHILD_PARENT).forEach(function (child) {
+        var parent = BRAND_CHILD_PARENT[child].toLowerCase();
+        var lc = child.toLowerCase();
+        if (m[parent] && m[lc] && m[parent].indexOf(lc) < 0) m[parent].push(lc);
+      });
+      BRAND_SEARCH_MAP = m;
+      BRAND_NAME_BY_LOWER = names;
+      return m;
+    }
+    function brandMembersOf(sel) {
+      if (sel === "all" || !sel) return null;
+      for (var i = 0; i < BRAND_GROUPS.length; i++) {
+        if (BRAND_GROUPS[i].id === sel) return BRAND_GROUPS[i].members.slice();
+      }
+      return [sel];
+    }
+    function brandMatches(brand, sel) {
+      if (sel === "all" || !sel) return true;
+      var arr = brandMembersOf(sel);
+      return arr.indexOf(brand) > -1;
+    }
+    function brandFilterLabel(sel) {
+      for (var i = 0; i < BRAND_GROUPS.length; i++) {
+        if (BRAND_GROUPS[i].id === sel) return BRAND_GROUPS[i].label;
+      }
+      return sel;
+    }
+    function brandQueryStats(q) {
+      if (!q) return null;
+      var toks = segmentQuery(q);
+      if (!toks || toks.length !== 1) return null;
+      var raw = String(toks[0]).toLowerCase();
+      var map = brandSearchMap();
+      if (!map[raw]) return null;
+      var hit = null;
+      for (var i = 0; i < BRAND_GROUPS.length; i++) {
+        var g = BRAND_GROUPS[i];
+        var inMembers = g.members.some(function (m) { return m.toLowerCase() === raw; });
+        if (!inMembers) continue;
+        var isChild = g.children.some(function (ch) { return ch.toLowerCase() === raw; });
+        if (g.kind === "parent" && isChild) {
+          var original = "";
+          for (var j = 0; j < g.children.length; j++) if (g.children[j].toLowerCase() === raw) original = g.children[j];
+          hit = { id: original, name: original, members: [original], kind: "standalone", children: [], label: original };
+        } else if (g.kind === "parent" && g.id.toLowerCase() === raw) {
+          hit = { id: g.id, name: g.id, members: g.members.slice(), kind: "parent", children: g.children.slice(), label: g.label };
+        } else if (g.kind === "synonym") {
+          hit = { id: g.id, name: g.id, members: g.members.slice(), kind: "synonym", children: [], label: g.label };
+        } else {
+          hit = { id: g.id, name: g.id, members: g.members.slice(), kind: g.kind, children: g.children.slice(), label: g.label };
+        }
+        break;
+      }
+      if (!hit) {
+        var disp = (BRAND_NAME_BY_LOWER && BRAND_NAME_BY_LOWER[raw]) || String(toks[0]);
+        hit = { id: disp, name: disp, members: [raw], kind: "plain", children: [], label: disp };
+      }
+      var n = 0, lo = Infinity, hi = -Infinity, primaryN = 0, childN = 0;
+      var mset = hit.members.map(function (x) { return x.toLowerCase(); });
+      var primaryLower = hit.kind === "parent" ? hit.id.toLowerCase() : "";
+      D.categories.forEach(function (cat) {
+        (cat.items || []).forEach(function (it) {
+          var ib = String(it.brand || "").trim().toLowerCase();
+          if (mset.indexOf(ib) < 0) return;
+          n++;
+          if (it.price) {
+            if (it.price[0] < lo) lo = it.price[0];
+            if (it.price[1] > hi) hi = it.price[1];
+          }
+          if (hit.kind === "parent") { if (ib === primaryLower) primaryN++; else childN++; }
+        });
+      });
+      if (!n) return null;
+      return { hit: hit, n: n, primaryN: primaryN, childN: childN, lo: lo, hi: hi };
+    }
+    function brandQueryHintHtml(q) {
+      var st = brandQueryStats(q);
+      if (!st) return "";
+      var h = st.hit;
+      var countText;
+      if (h.kind === "parent") {
+        countText = h.name + " 共 " + st.primaryN + " 款" +
+          (st.childN ? "（含 " + h.children.join(" / ") + " 子品牌 " + st.childN + " 款，合计 " + st.n + " 款）" : "");
+      } else if (h.kind === "synonym") {
+        var others = h.members.filter(function (m) { return m.toLowerCase() !== h.id.toLowerCase(); });
+        countText = h.name + " 共 " + st.n + " 款" + (others.length ? "（含 " + others.join(" / ") + "）" : "");
+      } else {
+        countText = h.name + " 共 " + st.n + " 款";
+      }
+      return '<div class="acc-brand-hint" role="status">' +
+        '<span>' + esc(countText) + ' · 最低 ¥' + st.lo + ' · 最高 ¥' + st.hi + '</span>' +
+        '<button type="button" class="acc-brand-all" data-brand="' + esc(h.id) + '">查看全部</button>' +
+        '</div>';
+    }
+
     /* ── 缺口意图（ORD-35 任务 5）─────────────────────────────────────────
        有些细分需求库里一件都没有，但搜索会按品类词命中一大片相近的东西：
        搜「显卡支架」给 24 件显示器 / 笔记本支架 —— 用户会以为本站拿支架冒充显卡支架。
@@ -1827,11 +1958,19 @@
         return !!(alts && alts.some(function (a) { return hay.indexOf(a) > -1; }));
       }
       var so = structSet || {};
+      var bmap = brandSearchMap();
       var rank = 0, struct = 0;
       for (var i = 0; i < toks.length; i++) {
         var t = toks[i], lv = 0, byObj = false, mainCat = false, multi = false;
+        var bt = bmap[t];
+        var ib = String(item.brand || "").trim().toLowerCase();
+        var brandHit = !!(bt && bt.indexOf(ib) > -1);
         var asCat = ALIAS[t];
-        if (asCat) {
+        if (brandHit) {
+          /* 品牌词命中：与「主体命中」同档（rank 1 + 主体分 2，ORD-40 PAIN-27）。
+             不这样做时，别的品类里顺带提到品牌名的字段命中会把真品牌条目挤到后面。 */
+          lv = 1;
+        } else if (asCat) {
           /* 品类词只按所属品类判定，避免命中别的品类里「提及」它的型号。
              值可以是数组（一个词有多个义项）：
                第 0 位 = 主流义项 → 一级命中 + 主体分 2（压过品类顺序）
@@ -1866,13 +2005,17 @@
            权重 2/1 让多品类映射里排第一的品类天然靠前，
            否则 ddr5→[ram,mobo] 这种并列主体会退回品类顺序（mobo 在 ram 前面），
            等于把「搜 DDR5 看到主板」重新做一遍。 */
-        var w = specCatWeight(t, catId);
-        if (w) struct += w;
-        else if (byObj) struct++;
-        /* 多义项词的主流义项也要有主体分，否则「键盘」的 input 组与 mobileacc 组
-           同为 struct 0，分组顺序由品类表决定（mobileacc 在 input 前面）——
-           主流义项就白标了。 */
-        else if (mainCat && multi) struct += 2;
+        if (brandHit) {
+          struct += 2;
+        } else {
+          var w = specCatWeight(t, catId);
+          if (w) struct += w;
+          else if (byObj) struct++;
+          /* 多义项词的主流义项也要有主体分，否则「键盘」的 input 组与 mobileacc 组
+             同为 struct 0，分组顺序由品类表决定（mobileacc 在 input 前面）——
+             主流义项就白标了。 */
+          else if (mainCat && multi) struct += 2;
+        }
         if (lv > rank) rank = lv;
       }
       return { rank: rank, struct: struct };
@@ -2051,7 +2194,7 @@
         cat.items.forEach(function (item) {
           if (state.scene !== "all" && !sceneMatch(item, state.scene)) return;
           if (state.look !== "all" && lookOf(item) !== state.look) return;
-          if (state.brand !== "all" && item.brand !== state.brand) return;
+          if (state.brand !== "all" && !brandMatches(item.brand, state.brand)) return;
           if (!matchesBudget(item, state.budget)) return;
           var mi = { rank: 0, struct: 0 };
           if (toks) {
@@ -2097,67 +2240,161 @@
     }
 
     /* 品牌行按当前品类实际存在的品牌生成，避免选了品牌再切品类出现空结果。
-       全量设备下有近 200 个品牌，平铺无法使用：
-       默认只显示型号数最多的 TOP_BRAND_LIMIT 个常用品牌，其余收进「更多品牌」折叠区，
-       另配品牌搜索框直达。已选品牌始终显示在常用区。 */
+       全量设备下有 200+ 个品牌，平铺无法使用（ORD-40 改造）：
+       - 上方 #accBrandSearch 搜索框实时过滤（以前逻辑写了但页面上没有输入框）
+       - 默认只显示型号数最多的 TOP_BRAND_LIMIT 个常用品牌；已选品牌始终提到常用区首位
+       - 「更多品牌」展开后按首字母（中文按拼音声母、英文按字母）分组，每组按钮 ≤ 24 个，不再平铺 218 个
+       - 有搜索词时只显示命中项，不显示折叠分隔线；清空恢复默认视图
+       - 显示/筛选层的品牌别名合并（苹果含 Apple、华硕含 ROG 等），不碰兼容/生态判定层 */
     var brandRow = document.getElementById("accBrands");
-    var brandPool = [];
+    var brandSearchEl = document.getElementById("accBrandSearch");
     var TOP_BRAND_LIMIT = 12;
+    var BRAND_GROUP_CHUNK = 24; // 单个容器最多连续平铺 24 个按钮（B3 判据 ≤30）
     var brandAllOpen = false;
     var brandQuery = "";
 
     function collectBrands() {
-      brandPool = [];
+      var n = {};
       D.categories.forEach(function (cat) {
         if (state.device !== "all" && cat.device !== state.device) return;
         if (state.cat !== "all" && cat.id !== state.cat) return;
-        cat.items.forEach(function (it) { if (it.brand) brandPool.push(it.brand); });
+        (cat.items || []).forEach(function (it) {
+          if (it.brand) n[it.brand] = (n[it.brand] || 0) + 1;
+        });
       });
-      var n = {}, order = [];
-      brandPool.forEach(function (b) { if (!n[b]) { n[b] = 0; order.push(b); } n[b]++; });
-      order.sort(function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
-      return { order: order, count: n };
+      var entries = [];
+      var consumed = {};
+      BRAND_GROUPS.forEach(function (g) {
+        var present = g.members.filter(function (m) { return n[m] > 0; });
+        if (!present.length) return;
+        var total = 0;
+        present.forEach(function (m) { total += n[m]; });
+        var searchKeys = [g.id, g.label].concat(g.members);
+        g.children.forEach(function (ch) { searchKeys.push(ch); });
+        entries.push({
+          id: g.id, label: g.label, count: total, members: g.members.slice(),
+          searchText: searchKeys.join(" ").toLowerCase()
+        });
+        g.members.forEach(function (m) {
+          if (g.children.indexOf(m) < 0) consumed[m] = 1;
+        });
+      });
+      Object.keys(n).forEach(function (b) {
+        if (consumed[b]) return;
+        var parent = BRAND_CHILD_PARENT[b] || "";
+        entries.push({
+          id: b, label: b, count: n[b], members: [b],
+          searchText: (b + " " + parent).toLowerCase()
+        });
+      });
+      entries.sort(function (a, b) { return b.count - a.count || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)); });
+      return entries;
+    }
+
+    /* 首字母：英文/数字直接取首字符；中文用 zh-Hans-CN 拼音排序与声母锚字比较取首字母。
+       没有依赖、结果可解释（声母边界：阿=A、八=B、擦=C … 匝=Z）。 */
+    var BRAND_PINYIN_ANCHORS = [
+      ["A", "阿"], ["B", "八"], ["C", "擦"], ["D", "搭"], ["E", "蛾"], ["F", "发"],
+      ["G", "噶"], ["H", "哈"], ["J", "击"], ["K", "喀"], ["L", "拉"], ["M", "妈"],
+      ["N", "拿"], ["O", "哦"], ["P", "啪"], ["Q", "期"], ["R", "然"], ["S", "撒"],
+      ["T", "塌"], ["W", "挖"], ["X", "昔"], ["Y", "压"], ["Z", "匝"]
+    ];
+    var brandCollator = null;
+    function brandInitial(name) {
+      var ch = String(name || "").charAt(0);
+      if (/[a-z]/i.test(ch)) return ch.toUpperCase();
+      if (/[0-9]/.test(ch)) return "#";
+      try {
+        if (!brandCollator) brandCollator = new Intl.Collator("zh-Hans-CN");
+        for (var i = BRAND_PINYIN_ANCHORS.length - 1; i >= 0; i--) {
+          if (brandCollator.compare(ch, BRAND_PINYIN_ANCHORS[i][1]) >= 0) return BRAND_PINYIN_ANCHORS[i][0];
+        }
+      } catch (e) {}
+      return "#";
+    }
+    function brandChipHtml(list) {
+      return list.map(function (it) {
+        return '<button type="button" class="chip' + (state.brand === it.id ? " active" : "") +
+          '" data-id="' + esc(it.id) + '">' + esc(it.label + " " + it.count) + "</button>";
+      }).join("");
+    }
+    function brandInitialGroups(list) {
+      var buckets = {};
+      list.forEach(function (e) {
+        var k = brandInitial(e.id);
+        if (!buckets[k]) buckets[k] = [];
+        buckets[k].push(e);
+      });
+      var keys = Object.keys(buckets).sort(function (a, b) {
+        if (a === "#") return b === "#" ? 0 : 1;
+        if (b === "#") return -1;
+        return a < b ? -1 : (a > b ? 1 : 0);
+      });
+      return keys.map(function (L) {
+        var sub = buckets[L];
+        var body = "";
+        for (var i = 0; i < sub.length; i += BRAND_GROUP_CHUNK) {
+          body += '<div class="filter-chips acc-brand-letter-body">' +
+            brandChipHtml(sub.slice(i, i + BRAND_GROUP_CHUNK)) + "</div>";
+        }
+        return '<div class="acc-brand-letter" data-letter="' + esc(L) + '">' +
+          '<span class="acc-brand-letter-head">' + esc(L) + " · " + sub.length + " 个</span>" +
+          body + "</div>";
+      }).join("");
     }
 
     function renderBrands() {
       if (!brandRow) return;
-      var b = collectBrands();
-      var order = b.order, n = b.count;
-      if (state.brand !== "all" && order.indexOf(state.brand) === -1) state.brand = "all";
+      var entries = collectBrands();
+      var byId = {};
+      entries.forEach(function (e) { byId[e.id] = e; });
+      if (state.brand === "Apple") state.brand = "苹果"; // 旧双写法兜底
+      if (state.brand !== "all" && !byId[state.brand]) state.brand = "all";
 
-      // 搜索过滤
-      var shown = order;
+      var selected = state.brand !== "all" ? byId[state.brand] : null;
+      var shown = entries;
+      var searching = false;
       if (brandQuery) {
+        searching = true;
         var q = brandQuery.toLowerCase();
-        shown = order.filter(function (x) { return x.toLowerCase().indexOf(q) > -1; });
+        shown = entries.filter(function (e) { return e.searchText.indexOf(q) > -1; });
       }
 
-      var top = shown.slice(0, TOP_BRAND_LIMIT);
-      var rest = shown.slice(TOP_BRAND_LIMIT);
-      // 已选品牌若在「更多」里，提到常用区首位
-      if (state.brand !== "all" && rest.indexOf(state.brand) > -1) {
-        rest = rest.filter(function (x) { return x !== state.brand; });
-        top = [state.brand].concat(top.filter(function (x) { return x !== state.brand; }));
-      }
-
-      var mk = function (list) {
-        return list.map(function (x) { return { id: x, label: x + " " + n[x] }; });
-      };
-
-      var html = '<div class="acc-brand-top">' +
-        '<button class="chip' + (state.brand === "all" ? " active" : "") + '" data-id="all">全部品牌</button>' +
-        mk(top).map(function (it) {
-          return '<button class="chip' + (state.brand === it.id ? " active" : "") + '" data-id="' + esc(it.id) + '">' + esc(it.label) + "</button>";
-        }).join("") +
-        "</div>";
-
-      if (rest.length) {
-        html += '<div class="acc-brand-rest"' + (brandAllOpen ? "" : " hidden") + ">" +
-          mk(rest).map(function (it) {
-            return '<button class="chip' + (state.brand === it.id ? " active" : "") + '" data-id="' + esc(it.id) + '">' + esc(it.label) + "</button>";
-          }).join("") + "</div>";
-        html += '<button type="button" class="acc-brand-more" id="accBrandMore">' +
-          (brandAllOpen ? "收起品牌" : "更多品牌 " + rest.length + " 个") + "</button>";
+      var html = "";
+      if (searching) {
+        // 有搜索词：只显示命中项，不显示折叠分隔线 / 更多按钮
+        var list = shown.slice();
+        if (selected && list.indexOf(selected) > 0) {
+          list = list.filter(function (e) { return e !== selected; });
+          list.unshift(selected);
+        } else if (selected && list.indexOf(selected) < 0) {
+          list.unshift(selected);
+        }
+        if (!list.length) {
+          html = '<div class="acc-brand-empty">没有匹配「' + esc(brandQuery) + "」的品牌</div>";
+        } else {
+          for (var ci = 0; ci < list.length; ci += BRAND_GROUP_CHUNK) {
+            html += '<div class="filter-chips acc-brand-top acc-brand-search-chunk">' +
+              brandChipHtml(list.slice(ci, ci + BRAND_GROUP_CHUNK)) + "</div>";
+          }
+        }
+      } else {
+        var top = shown.slice(0, TOP_BRAND_LIMIT);
+        var rest = shown.slice(TOP_BRAND_LIMIT);
+        if (selected) {
+          rest = rest.filter(function (e) { return e !== selected; });
+          top = [selected].concat(top.filter(function (e) { return e !== selected; }));
+        }
+        html = '<div class="acc-brand-top">' +
+          '<button type="button" class="chip' + (state.brand === "all" ? " active" : "") + '" data-id="all">全部品牌</button>' +
+          brandChipHtml(top) + "</div>";
+        if (rest.length) {
+          if (brandAllOpen) {
+            html += '<div class="acc-brand-rest">' + brandInitialGroups(rest) + "</div>";
+          }
+          html += '<button type="button" class="acc-brand-more" id="accBrandMore">' +
+            (brandAllOpen ? "收起品牌" : "更多品牌 " + rest.length + " 个") + "</button>";
+        }
       }
 
       brandRow.innerHTML = html;
@@ -2175,6 +2412,29 @@
           renderBrands();
         });
       }
+    }
+
+    if (brandSearchEl) {
+      brandSearchEl.addEventListener("input", function () {
+        brandQuery = brandSearchEl.value.trim();
+        renderBrands();
+      });
+      brandSearchEl.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          brandSearchEl.value = "";
+          brandQuery = "";
+          renderBrands();
+          e.preventDefault();
+        } else if (e.key === "Enter" && brandQuery) {
+          var first = brandRow && brandRow.querySelector(".chip:not([data-id='all'])");
+          if (first) {
+            state.brand = first.getAttribute("data-id");
+            renderBrands();
+            renderCards();
+            e.preventDefault();
+          }
+        }
+      });
     }
 
     /* ── 诚实标记（ORD-33 任务 3）──────────────────────────────────────────
@@ -2298,7 +2558,7 @@
         BANDS.forEach(function (b) { if (b.id === state.budget) bl = b.label; });
         chips.push({ k: "budget", label: bl });
       }
-      if (state.brand !== "all") chips.push({ k: "brand", label: state.brand });
+      if (state.brand !== "all") chips.push({ k: "brand", label: brandFilterLabel(state.brand) });
       if (state.scene !== "all") {
         var scName = state.scene;
         SCENES.forEach(function (x) { if (x.id === state.scene) scName = x.label; });
@@ -2334,6 +2594,8 @@
       state.device = "all"; state.cat = "all"; state.scene = "all"; state.look = "all";
       state.budget = "all"; state.brand = "all"; state.q = "";
       state.sort = "default";
+      brandQuery = "";
+      if (brandSearchEl) brandSearchEl.value = "";
       syncControls();
       renderCards();
     }
@@ -2427,7 +2689,16 @@
         if (o.struct > (groupStruct[o.cat.id] || 0)) groupStruct[o.cat.id] = o.struct;
       });
 
-      if (state.sort === "ratingDesc") {
+      if (state.sort === "priceAsc" || state.sort === "priceDesc") {
+        var pdir = state.sort === "priceAsc" ? 1 : -1;
+        /* 价格排序：先按价格下限、同价按上限；完全同价保留原顺序（稳定，不随刷新乱跳） */
+        list = list.map(function (o, idx) { o._ord = idx; return o; }).sort(function (a, b) {
+          var pa = a.item.price || [0, 0], pb = b.item.price || [0, 0];
+          var d = (pa[0] - pb[0]) || (pa[1] - pb[1]);
+          if (d) return pdir * d;
+          return a._ord - b._ord;
+        });
+      } else if (state.sort === "ratingDesc") {
         list.sort(function (a, b) { return b.item.rating - a.item.rating; });
       } else if (state.sort === "gradeDesc") {
         list.sort(function (a, b) { return (gradeOrder[b.item.valueGrade] || 0) - (gradeOrder[a.item.valueGrade] || 0); });
@@ -2479,11 +2750,21 @@
       lastBrowse = isBrowse;
 
       var groups = [];
-      D.categories.forEach(function (cat) {
-        var sub = list.filter(function (o) { return o.cat.id === cat.id; });
-        if (sub.length) groups.push({ cat: cat, items: sub });
-      });
-      groups.sort(function (a, b) { return (groupStruct[b.cat.id] || 0) - (groupStruct[a.cat.id] || 0); });
+      if (state.sort === "priceAsc" || state.sort === "priceDesc") {
+        /* 价格排序必须全局有序：按品类分组会把前面品类的贵货排在后面品类的便宜货前面
+           （实测华硕+价格从低到高：¥1907 的网络设备会排在 ¥499 的主板之前）。
+           所以价格排序走扁平单组，卡片自己的品类标签不变；切回默认排序恢复品类分组。 */
+        groups = [{
+          cat: { id: "all", icon: "\u2195", name: "全部品类 · " + (state.sort === "priceAsc" ? "价格从低到高" : "价格从高到低") },
+          items: list
+        }];
+      } else {
+        D.categories.forEach(function (cat) {
+          var sub = list.filter(function (o) { return o.cat.id === cat.id; });
+          if (sub.length) groups.push({ cat: cat, items: sub });
+        });
+        groups.sort(function (a, b) { return (groupStruct[b.cat.id] || 0) - (groupStruct[a.cat.id] || 0); });
+      }
 
       /* 整机意图时首屏零件压到 6 张以内：用户搜「主机」「游戏」要的是整机方案，
          给他 8 张 CPU 只会更迷路。6 是「不误杀台式机现状（库里只有 6 件）
@@ -2509,7 +2790,8 @@
         groupShown = {};
       }
 
-      wrap.innerHTML = planCard + gapBanner + groups.map(function (g) {
+      var brandHint = brandQueryHintHtml(state.q);
+      wrap.innerHTML = brandHint + planCard + gapBanner + groups.map(function (g) {
         var cid = g.cat.id;
         var total = g.items.length;
         var baseShown = isBrowse ? BROWSE_N : GROUP_PAGE;
@@ -2541,6 +2823,16 @@
         "</section>";
       }).join("");
 
+      var brandAllBtn = wrap.querySelector(".acc-brand-all");
+      if (brandAllBtn) {
+        brandAllBtn.addEventListener("click", function () {
+          state.brand = brandAllBtn.getAttribute("data-brand");
+          state.q = "";
+          if (brandSearchEl) brandSearchEl.value = "";
+          syncControls();
+          renderCards();
+        });
+      }
       bindMore();
       bindDetailToggles();
       bindLookDots();
